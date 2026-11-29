@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - Tournament Teams</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Courier New', monospace; }
+        body { background: linear-gradient(135deg, #0b0c10 0%, #1f112c 100%); color: #ffffff; min-height: 100vh; padding: 15px; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
+        
+        header { text-align: center; margin-bottom: 20px; }
+        h1 { color: #a020f0; text-shadow: 0 0 10px #a020f0; font-size: 2rem; }
+        header p { color: #b5b7bd; font-size: 0.9rem; }
+        
+        .tournament-slider { width: 100%; max-width: 500px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding-bottom: 15px; }
+        .slider-page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 10px; display: flex; flex-direction: column; gap: 15px; }
+        
+        .page-title { text-align: center; font-size: 1.2rem; font-weight: bold; color: #a020f0; margin-bottom: 10px; text-transform: uppercase; }
+        
+        .grid-layout { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        
+        .team-box { background: rgba(15, 16, 22, 0.95); border: 2px solid #3a3f4d; border-left: 4px solid #a020f0; border-radius: 4px; padding: 12px; }
+        .team-header { font-size: 0.95rem; font-weight: bold; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; padding-bottom: 8px; color: #a020f0; }
+        
+        .player-list { display: flex; flex-direction: column; gap: 5px; }
+        .player-slot { font-size: 0.8rem; color: #b5b7bd; background: rgba(255, 255, 255, 0.03); padding: 8px; margin-bottom: 0px; border-radius: 3px; }
+        .player-slot:empty::before { content: "Slot wazi"; color: #666; }
+        
+        .dots-container { display: flex; gap: 8px; margin-top: 15px; }
+        .dot { width: 8px; height: 8px; background: #3a3f4d; border-radius: 50%; cursor: pointer; transition: 0.3s; }
+        .dot.active { background: #a020f0; box-shadow: 0 0 8px #a020f0; }
+        
+        .loading { text-align: center; color: #a020f0; font-size: 1.1rem; }
+        .error { text-align: center; color: #ff3366; font-size: 1rem; }
+        
+        .button-container { text-align: center; width: 100%; max-width: 500px; margin-top: 20px; }
+        .btn-start { padding: 15px 40px; background: #0a8a0a; color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.3s; box-shadow: 0 0 15px rgba(10,200,10,0.3); }
+        .btn-start:hover { background: #0cb80c; box-shadow: 0 0 20px rgba(10,200,10,0.6); }
+        .btn-start:disabled { background: #333; color: #777; cursor: not-allowed; }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <header>
+        <h1>🏆 DUSKCORE</h1>
+        <p>BATTLE SQUADS MATCH</p>
+    </header>
+
+    <div class="tournament-slider" id="slider">
+        <div class="loading">⏳ Inaload...</div>
+    </div>
+    <div class="dots-container" id="dotsContainer"></div>
+    
+    <div class="button-container">
+        <button class="btn-start" id="startBtn" onclick="startMatch()">BATTLE</button>
+    </div>
+
+    <script>
+        const supabaseUrl = DUSK_CONFIG.url;
+        const supabaseKey = DUSK_CONFIG.anonKey;
+        const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        async function loadSquads() {
+            // Soma tournament ID from URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const tournamentId = urlParams.get('id');
+            
+            console.log("Tournament ID:", tournamentId);
+            
+            const slider = document.getElementById('slider');
+            const dotsContainer = document.getElementById('dotsContainer');
+            
+            if (!tournamentId) {
+                slider.innerHTML = '<div class="error">❌ Tournament ID haipo</div>';
+                return;
+            }
+
+            try {
+                // Pata participants kwa tournament hii tu
+                const { data, error } = await supabaseClient
+                    .from('pubg_participants')
+                    .select('*')
+                    .eq('tournament_id', parseInt(tournamentId));
+                    
+                if (error) {
+                    console.error("Error:", error);
+                    slider.innerHTML = '<div class="error">❌ Error: ' + error.message + '</div>';
+                    return;
+                }
+
+                console.log("Participants:", data);
+
+                if (!data || data.length === 0) {
+                    slider.innerHTML = '<div class="error">Hakuna wacheza tournament hii</div>';
+                    return;
+                }
+
+                slider.innerHTML = '';
+                dotsContainer.innerHTML = '';
+
+                // Group participants kwenye teams
+                const teamMap = {};
+                data.forEach(p => {
+                    if (!teamMap[p.team]) teamMap[p.team] = [];
+                    teamMap[p.team].push(p.participant);
+                });
+
+                console.log("Team map:", teamMap);
+
+                // Display teams
+                const teamEntries = Object.entries(teamMap);
+                teamEntries.forEach((entry, idx) => {
+                    const [teamName, players] = entry;
+                    
+                    const page = document.createElement('div');
+                    page.className = 'slider-page';
+                    page.innerHTML = `<div class="page-title">${teamName}</div><div class="grid-layout"></div>`;
+                    
+                    const grid = page.querySelector('.grid-layout');
+                    const box = document.createElement('div');
+                    box.className = 'team-box';
+                    
+                    const playerHtml = players.map(p => `<div class="player-slot">👤 ${p}</div>`).join('');
+                    
+                    box.innerHTML = `
+                        <div class="team-header">
+                            <span>${teamName}</span>
+                            <span>${players.length}/4</span>
+                        </div>
+                        <div class="player-list">
+                            ${playerHtml}
+                        </div>
+                    `;
+                    grid.appendChild(box);
+                    slider.appendChild(page);
+
+                    // Tengeneza Dot
+                    const dot = document.createElement('div');
+                    dot.className = `dot ${idx === 0 ? 'active' : ''}`;
+                    dot.onclick = () => scrollToPage(idx);
+                    dotsContainer.appendChild(dot);
+                });
+
+            } catch(err) {
+                console.error("Exception:", err);
+                slider.innerHTML = '<div class="error">❌ Error: ' + err.message + '</div>';
+            }
+        }
+
+        function scrollToPage(pageIndex) {
+            const slider = document.getElementById('slider');
+            slider.scrollLeft = pageIndex * slider.clientWidth;
+        }
+
+        function startMatch() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tournamentId = urlParams.get('id');
+            const startBtn = document.getElementById('startBtn');
+            
+            startBtn.disabled = true;
+            startBtn.innerText = "⏳ KUANZA...";
+            
+            // Hapa unaweza kusave match status kwenye database
+            console.log("Match started for tournament:", tournamentId);
+            
+            // Baada ya 2 seconds
+            setTimeout(() => {
+                alert("✅ Match imesimama! 🎮");
+                startBtn.disabled = false;
+                startBtn.innerText = "▶️ SHINDA MATCH";
+            }, 2000);
+        }
+
+        // Setup scroll event kwa ajili ya Dots
+        const slider = document.getElementById('slider');
+        slider.addEventListener('scroll', () => {
+            const pageIndex = Math.round(slider.scrollLeft / slider.clientWidth);
+            document.querySelectorAll('.dot').forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === pageIndex);
+            });
+        });
+
+        // Load data wakati page iload
+        window.onload = () => {
+            loadSquads();
+        };
+    </script>
+</body>
+</html>

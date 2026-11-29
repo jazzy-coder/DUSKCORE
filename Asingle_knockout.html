@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - Single Knockout</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: radial-gradient(circle at center, #140620 0%, #050208 100%); color: #ffffff; min-height: 100vh; padding: 15px 5px; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
+        header { text-align: center; margin-bottom: 15px; width: 100%; }
+        header h1 { font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; color: #fff; text-shadow: 0 0 10px #a020f0, 0 0 20px #ff0055; margin-bottom: 3px; }
+        header p { color: #00ffcc; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .info-banner { background: rgba(160, 32, 240, 0.2); border: 1px solid rgba(160, 32, 240, 0.4); padding: 10px; border-radius: 6px; margin: 10px auto; max-width: 600px; text-align: center; font-size: 12px; color: #00ffcc; }
+        
+        .error-banner { background: rgba(255, 100, 100, 0.2); border: 1px solid #ff6464; padding: 10px; border-radius: 6px; margin: 10px auto; max-width: 600px; text-align: center; font-size: 12px; color: #ffb3b3; display: none; }
+        
+        .swipe-hint { background: rgba(160, 32, 240, 0.15); border: 1px solid rgba(160, 32, 240, 0.4); padding: 6px 12px; border-radius: 4px; font-size: 0.75rem; color: #d899ff; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px; display: inline-block; }
+        
+        .bracket-container { width: 100%; max-width: 1400px; overflow-x: auto; padding: 10px 5px; -webkit-overflow-scrolling: touch; }
+        .bracket-container::-webkit-scrollbar { height: 5px; }
+        .bracket-container::-webkit-scrollbar-track { background: #050208; }
+        .bracket-container::-webkit-scrollbar-thumb { background: #a020f0; border-radius: 3px; }
+        .bracket-universe { display: flex; flex-direction: column; gap: 30px; min-width: max-content; padding: 5px; }
+        .bracket-section { border: 1px solid rgba(160, 32, 240, 0.15); background: rgba(10, 4, 15, 0.6); border-radius: 6px; padding: 12px; }
+        .section-title { font-size: 0.95rem; color: #00ffcc; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; border-left: 3px solid #00ffcc; padding-left: 8px; }
+        .rounds-wrapper { display: flex; gap: 20px; align-items: stretch; }
+        .round { display: flex; flex-direction: column; min-width: 145px; }
+        .round-title { font-size: 0.65rem; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px; }
+        .match-list { display: flex; flex-direction: column; justify-content: space-around; flex-grow: 1; gap: 10px; }
+        .match-card { background: #0f081a; border: 1px solid #3a1d56; border-radius: 4px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.6); position: relative; width: 100%; }
+        .match-id { font-size: 0.55rem; color: #a020f0; position: absolute; right: 4px; top: 1px; }
+        .match-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: #a020f0; }
+        .match-team { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; font-size: 0.72rem; border-bottom: 1px solid rgba(160, 32, 240, 0.08); }
+        .match-team:last-child { border-bottom: none; }
+        .team-name { font-weight: 600; color: #b5b7bd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 95px; }
+        .team-score { font-weight: bold; color: #666; background: rgba(0,0,0,0.3); padding: 1px 4px; border-radius: 2px; min-width: 16px; text-align: center; font-size: 0.7rem; }
+        .pending { color: #888; font-style: italic; }
+        .winner { background: rgba(160, 32, 240, 0.08); }
+        .winner .team-name { color: #00ffcc; }
+        .winner .team-score { color: #050208; background: #00ffcc; box-shadow: 0 0 5px #00ffcc; }
+        
+        .start-button { 
+            background: linear-gradient(135deg, #a020f0 0%, #ff0055 100%); 
+            color: #ffffff; 
+            border: 2px solid #ff0055; 
+            padding: 12px 30px; 
+            font-size: 0.95rem; 
+            font-weight: bold; 
+            text-transform: uppercase; 
+            letter-spacing: 1.5px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            margin: 10px 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(160, 32, 240, 0.6), 0 0 30px rgba(255, 0, 85, 0.3);
+        }
+        .start-button:hover { 
+            box-shadow: 0 0 25px rgba(160, 32, 240, 0.8), 0 0 50px rgba(255, 0, 85, 0.5);
+            transform: scale(1.05);
+        }
+        .start-button:active { 
+            transform: scale(0.98);
+        }
+        .start-button:disabled { 
+            background: rgba(160, 32, 240, 0.3); 
+            border-color: rgba(160, 32, 240, 0.5);
+            cursor: not-allowed;
+            box-shadow: none;
+            color: #888;
+        }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <header>
+        <h1>DUSKCORE TOURNAMENT</h1>
+        <p>Single Knockout - Instant Knockout</p>
+        <button id="startBtn" class="start-button">🔘 START TOURNAMENT</button>
+        <div id="errorBanner" class="error-banner"></div>
+        <div class="info-banner">
+            👥 Participants: <span id="participantCount">0</span> | Matches: <span id="matchCount">0</span> | Updated: <span id="updateTime">now</span>
+        </div>
+    </header>
+
+    <div class="swipe-hint">◀ Swipe Kushoto au Kulia Kuona Hatua Zote za Mechi ▶</div>
+
+    <div class="bracket-container">
+        <div class="bracket-universe">
+            <div class="bracket-section">
+                <div class="section-title">Knockout Bracket</div>
+                <div class="rounds-wrapper">
+                    <!-- ROUND 1 -->
+                    <div class="round"><div class="round-title">Round 1</div><div class="match-list">
+                        <div class="match-card" id="m1"><span class="match-id">M1</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m2"><span class="match-id">M2</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m3"><span class="match-id">M3</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m4"><span class="match-id">M4</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m5"><span class="match-id">M5</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m6"><span class="match-id">M6</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m7"><span class="match-id">M7</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m8"><span class="match-id">M8</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                    </div></div>
+                    <!-- QUARTERFINALS -->
+                    <div class="round"><div class="round-title">Quarterfinals</div><div class="match-list">
+                        <div class="match-card" id="m9"><span class="match-id">M9</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m10"><span class="match-id">M10</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m11"><span class="match-id">M11</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m12"><span class="match-id">M12</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                    </div></div>
+                    <!-- SEMIFINALS -->
+                    <div class="round"><div class="round-title">Semifinals</div><div class="match-list">
+                        <div class="match-card" id="m13"><span class="match-id">M13</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                        <div class="match-card" id="m14"><span class="match-id">M14</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                    </div></div>
+                    <!-- FINALS -->
+                    <div class="round"><div class="round-title">Finals</div><div class="match-list">
+                        <div class="match-card" id="m15"><span class="match-id">M15</span><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div><div class="match-team"><span class="team-name">...</span><span class="team-score">-</span></div></div>
+                    </div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+  <script>
+    // Get tournament ID from URL
+    const params = new URLSearchParams(window.location.search);
+    const tid = params.get('tournament_id');
+    
+    console.log(`🎯 Tournament ID from URL: ${tid}`);
+
+    if (!tid) {
+        document.getElementById('errorBanner').style.display = 'block';
+        document.getElementById('errorBanner').innerText = '❌ ERROR: tournament_id parameter missing! Use: ?tournament_id=51';
+        console.error('❌ Tournament ID missing from URL');
+    }
+
+    // Initialize Supabase
+    let sb;
+    try {
+        sb = supabase.createClient(
+            DUSK_CONFIG.url, 
+            DUSK_CONFIG.anonKey
+        );
+        console.log('✅ Supabase initialized');
+    } catch (err) {
+        console.error('❌ Supabase init error:', err);
+        document.getElementById('errorBanner').style.display = 'block';
+        document.getElementById('errorBanner').innerText = `❌ Supabase error: ${err.message}`;
+    }
+
+    let allPlayers = [];
+    let allMatches = {};
+
+    // Bracket advancement rules
+    const bracketProgression = {
+        'm1': 'm9', 'm2': 'm9', // Winners go to m9 (player1 and player2)
+        'm3': 'm10', 'm4': 'm10',
+        'm5': 'm11', 'm6': 'm11',
+        'm7': 'm12', 'm8': 'm12',
+        'm9': 'm13', 'm10': 'm13',
+        'm11': 'm14', 'm12': 'm14',
+        'm13': 'm15', 'm14': 'm15'
+    };
+
+    // Determine which position (player1/player2) a match winner should take in next round
+    const bracketPosition = {
+        'm1': 1, 'm2': 2, // m1 winner is player1 of m9, m2 winner is player2 of m9
+        'm3': 1, 'm4': 2,
+        'm5': 1, 'm6': 2,
+        'm7': 1, 'm8': 2,
+        'm9': 1, 'm10': 2,
+        'm11': 1, 'm12': 2,
+        'm13': 1, 'm14': 2
+    };
+
+    // Get winner of a match
+    function getWinner(match) {
+        if (!match || match.score1 === null || match.score2 === null) return null;
+        if (match.score1 > match.score2) return match.player1;
+        if (match.score2 > match.score1) return match.player2;
+        return null; // Tied
+    }
+
+    async function loadAndCreateMatches() {
+        if (!tid || !sb) return;
+
+        try {
+            // Load players
+            const { data: players, error: playerError } = await sb
+                .from('asphalt_participants')
+                .select('username')
+                .eq('tournament_id', tid);
+
+            if (playerError) throw playerError;
+            allPlayers = players || [];
+            console.log(`📥 ${allPlayers.length} players`);
+
+            // Load matches
+            const { data: matches, error: matchError } = await sb
+                .from('asphalt_knockout')
+                .select('*')
+                .eq('tournament_id', tid);
+
+            if (!matchError && matches) {
+                allMatches = {};
+                matches.forEach(m => allMatches[m.bracket] = m);
+                console.log(`📊 ${Object.keys(allMatches).length} matches`);
+            }
+
+            // Create initial round matches (m1-m8)
+            const matchIds = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'];
+            for (let i = 0; i < matchIds.length; i++) {
+                const matchId = matchIds[i];
+                const p1Idx = i * 2;
+                const p2Idx = i * 2 + 1;
+
+                if (p1Idx < allPlayers.length && p2Idx < allPlayers.length) {
+                    if (!allMatches[matchId]) {
+                        const p1 = allPlayers[p1Idx].username;
+                        const p2 = allPlayers[p2Idx].username;
+                        console.log(`✅ Creating ${matchId}: ${p1} vs ${p2}`);
+                        
+                        await sb.from('asphalt_knockout').insert({
+                            tournament_id: tid,
+                            bracket: matchId,
+                            player1: p1,
+                            player2: p2,
+                            score1: 0,
+                            score2: 0
+                        });
+
+                        allMatches[matchId] = {
+                            bracket: matchId,
+                            player1: p1,
+                            player2: p2,
+                            score1: 0,
+                            score2: 0
+                        };
+                    }
+                }
+            }
+
+            // Process bracket progression: advance winners to next round
+            await processBracketProgression();
+
+            updateUI();
+
+        } catch (err) {
+            console.error('❌ Error:', err.message);
+            document.getElementById('errorBanner').style.display = 'block';
+            document.getElementById('errorBanner').innerText = `❌ ${err.message}`;
+        }
+    }
+
+    async function processBracketProgression() {
+        // For each match that has a winner, update the next round match
+        for (const [matchId, nextMatchId] of Object.entries(bracketProgression)) {
+            const match = allMatches[matchId];
+            if (!match) continue;
+
+            const winner = getWinner(match);
+            if (!winner) continue; // No winner yet
+
+            const position = bracketPosition[matchId]; // 1 for player1, 2 for player2
+            const nextMatch = allMatches[nextMatchId];
+
+            if (!nextMatch) {
+                // Create the next match if it doesn't exist
+                console.log(`✅ Creating next round ${nextMatchId}`);
+                const newMatch = {
+                    tournament_id: tid,
+                    bracket: nextMatchId,
+                    player1: position === 1 ? winner : null,
+                    player2: position === 2 ? winner : null,
+                    score1: 0,
+                    score2: 0
+                };
+
+                const { error } = await sb.from('asphalt_knockout').insert(newMatch);
+                if (!error) {
+                    allMatches[nextMatchId] = newMatch;
+                    console.log(`✅ ${nextMatchId} created with ${winner}`);
+                }
+            } else {
+                // Update existing next match with the winner
+                const updateData = position === 1 ? { player1: winner } : { player2: winner };
+                const needsUpdate = position === 1 ? nextMatch.player1 !== winner : nextMatch.player2 !== winner;
+
+                if (needsUpdate) {
+                    const { error } = await sb
+                        .from('asphalt_knockout')
+                        .update(updateData)
+                        .eq('bracket', nextMatchId)
+                        .eq('tournament_id', tid);
+
+                    if (!error) {
+                        allMatches[nextMatchId] = { ...nextMatch, ...updateData };
+                        console.log(`✅ ${nextMatchId} updated: ${position === 1 ? 'player1' : 'player2'} = ${winner}`);
+                    } else {
+                        console.error(`❌ Failed to update ${nextMatchId}:`, error);
+                    }
+                }
+            }
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('participantCount').innerText = allPlayers.length;
+        document.getElementById('matchCount').innerText = Object.keys(allMatches).length;
+        document.getElementById('updateTime').innerText = new Date().toLocaleTimeString();
+
+        const matchIds = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15'];
+        
+        matchIds.forEach(id => {
+            const card = document.getElementById(id);
+            if (!card) return;
+
+            const match = allMatches[id];
+            const names = card.querySelectorAll('.team-name');
+            const scores = card.querySelectorAll('.team-score');
+            const teams = card.querySelectorAll('.match-team');
+
+            if (match) {
+                names[0].textContent = match.player1 || '⏳ Waiting...';
+                names[1].textContent = match.player2 || '⏳ Waiting...';
+                scores[0].textContent = match.score1 || '0';
+                scores[1].textContent = match.score2 || '0';
+                
+                // Highlight winner
+                teams[0].classList.remove('pending', 'winner');
+                teams[1].classList.remove('pending', 'winner');
+                
+                const winner = getWinner(match);
+                if (winner) {
+                    if (match.player1 === winner) teams[0].classList.add('winner');
+                    if (match.player2 === winner) teams[1].classList.add('winner');
+                }
+            } else {
+                names[0].textContent = '⏳ Waiting...';
+                names[1].textContent = '⏳ Waiting...';
+                scores[0].textContent = '-';
+                scores[1].textContent = '-';
+                teams[0].classList.add('pending');
+                teams[1].classList.add('pending');
+            }
+        });
+    }
+
+    // Start button functionality - manual refresh
+    document.getElementById('startBtn').addEventListener('click', async function() {
+        const btn = document.getElementById('startBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ REFRESHING...';
+        
+        // Manual refresh
+        await loadAndCreateMatches();
+        
+        setTimeout(() => {
+            btn.disabled = false;
+            btn.textContent = '🔘 REFRESH';
+        }, 800);
+    });
+
+    // Auto-load immediately (original behavior)
+    let refreshInterval;
+    if (tid) {
+        loadAndCreateMatches();
+        refreshInterval = setInterval(loadAndCreateMatches, 2000);
+    }
+  </script>
+</body>
+</html>

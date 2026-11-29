@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pre Battle</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #12151c;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .container { width: 100%; max-width: 460px; }
+  .title {
+    text-align: center;
+    border: 2px solid #3a4157;
+    border-radius: 10px;
+    background: #1d2230;
+    padding: 18px 10px;
+    margin-bottom: 20px;
+  }
+  .title h1 { margin: 0; font-size: 1.5rem; letter-spacing: 2px; }
+  .title span { color: #f5a623; font-weight: bold; }
+  .modes {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .modes button {
+    flex: 1;
+    padding: 8px 0;
+    border: 2px solid #3a4157;
+    border-radius: 8px;
+    background: #1d2230;
+    color: #cfd5e6;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .modes button.active { border-color: #f5a623; color: #f5a623; font-weight: bold; }
+  .team-label {
+    margin: 16px 0 6px;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    color: #9aa3bd;
+    text-transform: uppercase;
+  }
+  .slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 2px solid #3a4157;
+    border-radius: 10px;
+    background: #1d2230;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .slot .name { font-size: 1rem; }
+  .slot.empty .name { color: #7a839c; }
+  .badge {
+    border: 2px solid #f5a623;
+    color: #f5a623;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .dots { text-align: center; color: #7a839c; letter-spacing: 6px; margin: 14px 0; }
+  #enterBtn {
+    display: block;
+    width: 80%;
+    margin: 24px auto 0;
+    padding: 16px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    background: #f5a623;
+    color: #12151c;
+    cursor: pointer;
+  }
+  #enterBtn:hover { background: #ffb740; }
+  .slot .who { display: flex; flex-direction: column; min-width: 0; }
+  .slot .sub { font-size: 0.75rem; color: #9aa3bd; }
+  .slot.me { border-color: #f5a623; }
+  .badge.you { border-color: #4cc38a; color: #4cc38a; margin-left: 6px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #info { text-align: center; color: #cfd5e6; font-size: 0.85rem; margin: -8px 0 16px; min-height: 1.2em; }
+  #enterBtn:disabled { background: #3a4157; color: #7a839c; cursor: not-allowed; }
+  #cancelBtn { display: none; margin: 14px auto 0; background: none; border: 2px solid #3a4157; color: #cfd5e6;
+    border-radius: 8px; padding: 10px 18px; cursor: pointer; font-size: 0.9rem; }
+  #cancelBtn:hover { border-color: #ff5a5a; color: #ff5a5a; }
+  #msg { text-align: center; margin-top: 14px; color: #cfd5e6; min-height: 1.2em; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+  <div class="container">
+    <div class="title">
+      <h1>GAME MODE: <span id="modeName">1 V 1</span></h1>
+    </div>
+
+    <div id="info"></div>
+    <div class="modes" id="modes"></div>
+
+    <div id="slots"></div>
+
+    <div class="dots">&bull; &bull; &bull;</div>
+
+    <button id="enterBtn" disabled>INTER</button>
+    <div id="msg"></div>
+    <div style="text-align:center"><button id="cancelBtn" type="button">Cancel search</button></div>
+  </div>
+
+<script>
+  const supabaseClient = supabase.createClient(DUSK_CONFIG.url, DUSK_CONFIG.anonKey);
+
+  // Mode configuration: each group is a team/side with a number of player slots.
+  var MODES = {
+    "1v1":   { label: "1 V 1",     groups: [ { title: null, size: 1 }, { title: null, size: 1 } ] },
+    "1v1v1": { label: "1 V 1 V 1", groups: [ { title: null, size: 1 }, { title: null, size: 1 }, { title: null, size: 1 } ] },
+    "2v2":   { label: "2 V 2",     groups: [ { title: "Team A", size: 2 }, { title: "Team B", size: 2 } ] },
+    "4v4":   { label: "4 V 4",     groups: [ { title: "Team A", size: 4 }, { title: "Team B", size: 4 } ] }
+  };
+
+  var params = new URLSearchParams(location.search);
+  var matchId = params.get("match_id");   // e.g. #20:11:26:1  (if missing, we look up my active match)
+  var currentMode = "1v1";
+  var pollTimer = null, finished = false, lastStatus = null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function setMsg(t) { document.getElementById("msg").textContent = t; }
+
+  // Draw the slots. "players" = rows from the table (may be fewer than the mode needs).
+  function renderSlots(players) {
+    var cfg = MODES[currentMode];
+    var isTeamMode = cfg.groups.length === 2 && cfg.groups[0].title !== null;
+    var html = "", n = 0;
+    cfg.groups.forEach(function (g, gi) {
+      if (g.title) html += '<div class="team-label">' + g.title + "</div>";
+      var inGroup = isTeamMode
+        ? players.filter(function (p) { return p.team === gi + 1; })
+        : null;
+      for (var i = 0; i < g.size; i++) {
+        n++;
+        var p = isTeamMode ? inGroup[i] : players[n - 1];
+        if (p) {
+          var badges = "";
+          if (p.is_creator) badges += '<span class="badge">ROOM CREATOR</span>';
+          if (p.is_me)      badges += '<span class="badge you">YOU</span>';
+          html += '<div class="slot' + (p.is_me ? " me" : "") + '"><span class="who"><span class="name">' +
+                  esc(p.p_name || p.username) + '</span><span class="sub">@' + esc(p.username) +
+                  '</span></span><span class="badges">' + badges + '</span></div>';
+        } else {
+          html += '<div class="slot empty"><span class="name">User ' + n + '</span></div>';
+        }
+      }
+    });
+    document.getElementById("slots").innerHTML = html;
+  }
+
+  function stopPolling() { finished = true; if (pollTimer) clearInterval(pollTimer); }
+
+  function showNoMatch(text) {
+    stopPolling();
+    document.getElementById("modeName").textContent = "-";
+    document.getElementById("slots").innerHTML = "";
+    document.getElementById("info").textContent = "";
+    document.getElementById("enterBtn").disabled = true;
+    document.getElementById("cancelBtn").style.display = "none";
+    document.getElementById("msg").innerHTML = esc(text) +
+      ' <a href="p-quick-battle.html" style="color:#f5a623">Back to search</a>';
+  }
+
+  function applyRoster(rows) {
+    if (!rows || !rows.length) { showNoMatch("No active match found."); return; }
+    var me = rows.filter(function (r) { return r.is_me; })[0];
+    var first = rows[0];
+    if (!MODES[first.mode]) { showNoMatch("Unknown match mode."); return; }
+    currentMode = first.mode;
+    var size = first.size;
+    var status = me ? me.status : first.status;
+
+    document.getElementById("modeName").textContent = MODES[currentMode].label;
+    document.getElementById("info").textContent =
+      "Match " + first.match_id + "  |  Coin: " + first.coin.toUpperCase();
+
+    var live = rows.filter(function (r) { return r.status !== "expired"; });
+    renderSlots(live);
+
+    var enter = document.getElementById("enterBtn"), cancel = document.getElementById("cancelBtn");
+    if (status === "requesting") {
+      setMsg("Waiting for players... (" + live.length + "/" + size + ")");
+      enter.disabled = true;
+      cancel.style.display = "inline-block";
+    } else if (status === "in progress") {
+      setMsg("All players joined. Match is ready!");
+      enter.disabled = false;
+      cancel.style.display = "none";
+    } else if (status === "ended") {
+      setMsg("This match has ended.");
+      enter.disabled = true; cancel.style.display = "none"; stopPolling();
+    } else {  // expired
+      showNoMatch("This search expired or was cancelled.");
+      return;
+    }
+    lastStatus = status;
+  }
+
+  async function refresh() {
+    try {
+      var res = await supabaseClient.rpc("get_pubg_match", { p_match_id: matchId });
+      if (res.error) throw res.error;
+      applyRoster(res.data);
+    } catch (err) {
+      console.error(err);
+      setMsg("Could not load the match. Retrying...");
+    }
+  }
+
+  async function findMyActiveMatch() {
+    var res = await supabaseClient.from("pubg_quickbattle")
+      .select("match_id,status")
+      .in("status", ["requesting", "in progress"])
+      .order("created_at", { ascending: false }).limit(1);
+    if (res.error) throw res.error;
+    return res.data && res.data[0] ? res.data[0].match_id : null;
+  }
+
+  document.getElementById("enterBtn").addEventListener("click", function () {
+    setMsg("Entering " + MODES[currentMode].label + " battle...");
+  });
+
+  document.getElementById("cancelBtn").addEventListener("click", async function () {
+    this.disabled = true;
+    try {
+      var res = await supabaseClient.rpc("cancel_pubg_search");
+      if (res.error) throw res.error;
+      window.location.href = "p-quick-battle.html";
+    } catch (err) {
+      console.error(err);
+      this.disabled = false;
+      setMsg("Could not cancel: " + (err.message || err));
+    }
+  });
+
+  (async function start() {
+    try {
+      await window.AUTH.ready;   // login verified by auth.js
+      if (!matchId) matchId = await findMyActiveMatch();
+      if (!matchId) { showNoMatch("No active match found."); return; }
+      await refresh();
+      if (!finished) pollTimer = setInterval(refresh, 2500);
+    } catch (err) {
+      console.error(err);
+      showNoMatch("Could not load the match.");
+    }
+  })();
+</script>
+</body>
+</html>

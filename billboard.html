@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - Multi-Game Billboard</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+    <style>
+        :root {
+            --primary: #a020f0;
+            --primary-glow: rgba(160, 32, 240, 0.4);
+            --bg-dark: #000000;
+            --panel-bg: #111116;
+            --text-gray: #bbbbbb;
+            --gold: #ffd700;
+            --silver: #c0c0c0;
+            --bronze: #cd7f32;
+            --beginner: #2ecc71;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: radial-gradient(circle at top, #0e0214 0%, #000000 100%);
+            color: white;
+            padding-bottom: 60px;
+            min-height: 100vh;
+        }
+
+        .container { width: 95%; max-width: 1000px; margin: 0 auto; }
+
+        .season-header {
+            text-align: center;
+            margin: 20px 0;
+            padding: 12px;
+            background: rgba(160, 32, 240, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(160, 32, 240, 0.1);
+        }
+        .season-label { color: var(--text-gray); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+        #season-title { color: var(--gold); margin: 5px 0 0; text-shadow: 0 0 10px rgba(255,215,0,0.3); font-size: 1.4em; }
+
+        .user-status-box {
+            background: linear-gradient(135deg, rgba(160,32,240,0.15) 0%, rgba(17,17,22,0.95) 100%);
+            border: 1px dashed var(--primary);
+            border-radius: 16px;
+            padding: 20px;
+            margin: 10px 0 30px 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px;
+            box-shadow: 0 0 20px rgba(160,32,240,0.1);
+        }
+
+        .status-item span { display: block; font-size: 11px; color: var(--text-gray); text-transform: uppercase; letter-spacing: 1px; }
+        .status-item b { font-size: 1.2em; color: #fff; display: block; margin-top: 5px; font-family: monospace; }
+        .wallet-icons { font-size: 1.1em; letter-spacing: 4px; margin-top: 5px; }
+
+        h1 { color: var(--primary); text-align: center; text-shadow: 0 0 15px var(--primary); font-size: 1.8em; margin: 30px 0 20px; letter-spacing: 2px; }
+
+        .game-card {
+            background: var(--panel-bg);
+            border: 1px solid #1f1f27;
+            border-radius: 20px;
+            margin-bottom: 35px;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+        }
+
+        .game-header {
+            background: rgba(160, 32, 240, 0.12);
+            padding: 16px;
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: center;
+            border-bottom: 1px solid #1f1f27;
+            letter-spacing: 2px;
+            color: #fff;
+        }
+
+        .tier-nav { display: flex; background: #08080c; padding: 6px; gap: 6px; }
+        .tier-btn {
+            flex: 1; padding: 10px 4px; border: none; background: #141419;
+            color: #777; cursor: pointer; font-weight: bold; font-size: 11px; border-radius: 8px; transition: 0.3s;
+        }
+        .tier-btn.active.gold { background: var(--gold); color: #000; box-shadow: 0 0 12px var(--gold); }
+        .tier-btn.active.silver { background: var(--silver); color: #000; box-shadow: 0 0 12px var(--silver); }
+        .tier-btn.active.bronze { background: var(--bronze); color: #fff; box-shadow: 0 0 12px var(--bronze); }
+        .tier-btn.active.beginners { background: var(--beginner); color: #000; box-shadow: 0 0 12px var(--beginner); }
+
+        .table-container { padding: 8px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 450px; }
+        th { text-align: left; padding: 12px; color: var(--primary); font-size: 12px; border-bottom: 1px solid #1f1f27; text-transform: uppercase; }
+        td { padding: 12px; font-size: 13.5px; border-bottom: 1px solid rgba(255,255,255,0.02); color: #e2e2e9; }
+        .pos-num { font-weight: bold; color: var(--primary); font-family: monospace; }
+
+        .back-btn {
+            display: inline-block; margin: 15px; color: white; text-decoration: none;
+            font-weight: bold; border: 1px solid var(--primary); padding: 8px 16px; border-radius: 20px; font-size: 12px;
+            background: rgba(160, 32, 240, 0.1); transition: 0.3s;
+        }
+        .back-btn:hover { background: var(--primary); box-shadow: 0 0 10px var(--primary); }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <a href="dashboard.html" class="back-btn">⬅ LOBBY</a>
+
+    <div class="container">
+        
+        <div class="season-header">
+            <span class="season-label">Active System Season</span>
+            <h2 id="season-title">LOADING ENGINE...</h2>
+        </div>
+
+        <div class="user-status-box">
+            <div class="status-item">
+                <span>Active Profile</span>
+                <b id="display-username">FETCHING...</b>
+            </div>
+            <div class="status-item">
+                <span>Dusk Balance Inventory</span>
+                <div class="wallet-icons">
+                    🔴<span id="red-c">0</span> 
+                    🔵<span id="blue-c">0</span> 
+                    🟣<span id="super-c">0</span>
+                </div>
+            </div>
+            <div class="status-item">
+                <span>Global Score Ranking</span>
+                <b id="display-pos" style="color: var(--primary);">#--</b>
+            </div>
+        </div>
+
+        <h1>🏆 GLOBAL MATRIX BILLBOARDS</h1>
+
+        <div id="billboards-area">
+            <p style="text-align:center; color:#555; padding-top:40px; font-size:14px;">Connecting to Supabase data streams...</p>
+        </div>
+
+    </div>
+
+    <script>
+        const supabaseUrl = DUSK_CONFIG.url;
+        const supabaseAnonKey = DUSK_CONFIG.anonKey;
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+        const seasons = [
+            "Season of Genesis 🌑", "Season of Shadows 👥", "Season of Iron ⛓️",
+            "Season of Storms ⚡", "Season of Neon 🎆", "Season of Legends 🏆",
+            "Season of Frost ❄️", "Season of Titans 🏔️", "Season of Velocity 🏎️",
+            "Season of Eclipse 🌑", "Season of Supremacy 👑", "Season of Glory ✨"
+        ];
+
+        let gameData = {
+            "efootball": { title: "⚽ EFOOTBALL ARENA", players: [] },
+            "pubg": { title: "🔫 PUBG MOBILE COMBAT", players: [] },
+            "chess": { title: "♟️ CHESS.COM STRATEGY", players: [] },
+            "asphalt": { title: "🏎️ ASPHALT 9 VELOCITY", players: [] }
+        };
+
+        let currentUsername = ""; 
+
+        window.onload = async () => {
+            const month = new Date().getMonth();
+            document.getElementById('season-title').innerText = seasons[month];
+            await fetchSupabaseLeaderboard();
+        };
+
+        async function fetchSupabaseLeaderboard() {
+            try {
+                let { data: allUsers, error } = await supabaseClient
+                    .from('user_profile')
+                    .select('*')
+                    .order('points', { ascending: false });
+
+                if (error) throw error;
+
+                if (!allUsers || allUsers.length === 0) {
+                    document.getElementById('billboards-area').innerHTML = `<p style="text-align:center; color:#666;">Hakuna wachezaji kwenye database.</p>`;
+                    return;
+                }
+
+                let activeUser = allUsers[0]; 
+                currentUsername = activeUser.username;
+
+                document.getElementById('display-username').innerText = `@${currentUsername.toUpperCase()}`;
+                document.getElementById('red-c').innerText = activeUser.red_coins || 0;
+                document.getElementById('blue-c').innerText = activeUser.blue_coins || 0;
+                document.getElementById('super-c').innerText = activeUser.super_coins || 0;
+
+                for (let key in gameData) { gameData[key].players = []; }
+
+                allUsers.forEach((user, idx) => {
+                    if(user.username === currentUsername) {
+                        document.getElementById('display-pos').innerText = `#${idx + 1}`;
+                    }
+
+                    let targetGame = (user.fav_game || "pubg").toLowerCase();
+                    if (!gameData[targetGame]) targetGame = "pubg"; 
+
+                    gameData[targetGame].players.push({
+                        name: user.username,
+                        points: user.points || 0,
+                        trophies: user.trophies || 0
+                    });
+                });
+
+                calculateDynamicPercentages();
+                renderBillboards();
+
+            } catch (err) {
+                document.getElementById('billboards-area').innerHTML = `<p style="text-align:center; color:#ff3333;">Hitilafu ya Muunganisho.</p>`;
+            }
+        }
+
+        function calculateDynamicPercentages() {
+            for (let gameId in gameData) {
+                let players = gameData[gameId].players;
+                players.sort((a, b) => b.points - a.points);
+                const total = players.length;
+
+                players.forEach((p, index) => {
+                    const rank = index + 1;
+                    const percent = total > 0 ? (rank / total) * 100 : 100;
+
+                    if (percent <= 15 || rank === 1) p.tier = "GOLD";
+                    else if (percent <= 40 || rank === 2) p.tier = "SILVER";
+                    else if (percent <= 70 || rank <= 4) p.tier = "BRONZE";
+                    else p.tier = "BEGINNER";
+                    
+                    p.rank = rank;
+                });
+            }
+        }
+
+        function renderBillboards() {
+            const area = document.getElementById('billboards-area');
+            area.innerHTML = "";
+
+            for (let gameId in gameData) {
+                const game = gameData[gameId];
+                
+                const card = `
+                    <div class="game-card" id="game-${gameId}">
+                        <div class="game-header">${game.title}</div>
+                        <div class="tier-nav">
+                            <button class="tier-btn active gold" onclick="updateTable('${gameId}', 'GOLD')">GOLD TIER</button>
+                            <button class="tier-btn" onclick="updateTable('${gameId}', 'SILVER')">SILVER TIER</button>
+                            <button class="tier-btn" onclick="updateTable('${gameId}', 'BRONZE')">BRONZE TIER</button>
+                            <button class="tier-btn" onclick="updateTable('${gameId}', 'BEGINNER')">BEGINNERS</button>
+                        </div>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr><th>Pos</th><th>Username</th><th>Trophies</th><th>Matrix Points</th></tr>
+                                </thead>
+                                <tbody id="body-${gameId}"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+                area.innerHTML += card;
+                updateTable(gameId, 'GOLD');
+            }
+        }
+
+        function updateTable(gameId, tierName) {
+            const tbody = document.getElementById(`body-${gameId}`);
+            if (!tbody) return;
+            
+            tbody.innerHTML = "";
+            const players = gameData[gameId].players.filter(p => p.tier === tierName);
+
+            if(players.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#444; font-size:12px; padding:20px;">Hakuna wachezaji kwenye daraja hili.</td></tr>`;
+            } else {
+                players.forEach(p => {
+                    tbody.innerHTML += `<tr>
+                        <td class="pos-num">#${p.rank}</td>
+                        <td style="font-weight:bold; color:${p.name === currentUsername ? 'var(--primary)' : '#fff'}">${p.name} ${p.name === currentUsername ? '(You)' : ''}</td>
+                        <td style="color:var(--gold);">🏆 ${p.trophies}</td>
+                        <td style="font-family:monospace; font-weight:bold;">${p.points.toLocaleString()}</td>
+                    </tr>`;
+                });
+            }
+
+            const btns = document.querySelectorAll(`#game-${gameId} .tier-btn`);
+            btns.forEach(b => {
+                b.classList.remove('active', 'gold', 'silver', 'bronze', 'beginners');
+                
+                let matchGold = (b.innerText.includes("GOLD") && tierName === "GOLD");
+                let matchSilver = (b.innerText.includes("SILVER") && tierName === "SILVER");
+                let matchBronze = (b.innerText.includes("BRONZE") && tierName === "BRONZE");
+                let matchBeginner = (b.innerText.includes("BEGINNERS") && tierName === "BEGINNER");
+
+                if(matchGold) b.classList.add('active', 'gold');
+                if(matchSilver) b.classList.add('active', 'silver');
+                if(matchBronze) b.classList.add('active', 'bronze');
+                if(matchBeginner) b.classList.add('active', 'beginners');
+            });
+        }
+    </script>
+</body>
+</html>

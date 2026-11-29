@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DUSKCORE - GAME HISTORY</title>
+  
+  <!-- Supabase Integration SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #000;
+      color: white;
+      padding-bottom: 50px;
+    }
+
+    h2 {
+      text-align: center;
+      color: #a020f0;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-top: 30px;
+      text-shadow: 0 0 10px #a020f0;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 900px;
+      margin: 20px auto;
+    }
+
+    .dashboard-nav {
+      display: flex;
+      justify-content: flex-start;
+      padding: 15px 5%;
+    }
+
+    .btn-dashboard {
+      text-decoration: none;
+      color: white;
+      background: #a020f0;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: bold;
+      text-transform: uppercase;
+      transition: 0.3s;
+      box-shadow: 0 0 10px rgba(160, 32, 240, 0.4);
+    }
+
+    .btn-dashboard:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 15px #a020f0;
+    }
+
+    .filter-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 30px;
+    }
+
+    .tab {
+      padding: 10px 15px;
+      background: rgba(160, 32, 240, 0.1);
+      border: 1px solid #a020f0;
+      color: #fff;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: 0.3s;
+    }
+
+    .tab.active {
+      background: #a020f0;
+      box-shadow: 0 0 10px #a020f0;
+    }
+
+    .history-card {
+      background: rgba(20, 10, 30, 0.6);
+      border: 1px solid rgba(160, 32, 240, 0.4);
+      padding: 15px;
+      border-radius: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      backdrop-filter: blur(5px);
+      transition: 0.3s;
+    }
+
+    .history-card:hover {
+      border-color: #a020f0;
+      box-shadow: 0 0 10px rgba(160, 32, 240, 0.2);
+    }
+
+    .game-info b { color: #fff; font-size: 16px; display: block; margin-top: 2px; }
+    .game-info span { color: #a020f0; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+    .game-info p { margin: 5px 0 0; font-size: 12px; color: #bbb; }
+
+    .badge {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      min-width: 70px;
+      text-align: center;
+    }
+
+    .win { background: #00ff88; color: #000; box-shadow: 0 0 10px rgba(0, 255, 136, 0.3); }
+    .lose { background: #ff3366; color: #fff; box-shadow: 0 0 10px rgba(255, 51, 102, 0.3); }
+    .pending { background: #ffcc00; color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.3); }
+
+    .no-data { text-align: center; color: #666; margin-top: 50px; font-size: 14px; }
+    .loading-msg { text-align: center; color: #bc3df5; font-weight: bold; margin-top: 4px; }
+  </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+<div class="dashboard-nav">
+  <a href="dashboard.html" class="btn-dashboard">🏠 Dashboard</a>
+</div>
+
+<h2>📜 Match History</h2>
+
+<div class="container">
+  <div class="filter-tabs">
+    <div class="tab active" onclick="filterHistory('ALL', this)">All</div>
+    <div class="tab" onclick="filterHistory('EFOOTBALL', this)">E-Football</div>
+    <div class="tab" onclick="filterHistory('ASPHALT 9', this)">Asphalt</div>
+    <div class="tab" onclick="filterHistory('CHESS', this)">Chess</div>
+    <div class="tab" onclick="filterHistory('PUBG MOBILE', this)">PUBG</div>
+  </div>
+
+  <div id="historyContainer">
+      <p class="loading-msg">Inapakia historia ya mechi zako kutoka kwenye mfumo...</p>
+  </div>
+</div>
+
+<script>
+  // Supabase Configuration Matrix
+  const supabaseUrl = DUSK_CONFIG.url;
+  const supabaseAnonKey = DUSK_CONFIG.anonKey;
+  const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+  let currentUser = localStorage.getItem("dusk_username");
+  let cachedMatches = [];
+  let currentActiveFilter = "ALL";
+
+  // Vuta Data halisi kutoka Cloud database
+  async function fetchCloudMatchHistory() {
+    if (!currentUser) {
+      alert("Tafadhali ingia kwenye akaunti yako kwanza (Login)!");
+      window.location.href = "login.html";
+      return;
+    }
+
+    try {
+      let { data: history, error } = await supabaseClient
+        .from('match_history')
+        .select('*')
+        .eq('username', currentUser)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      
+      cachedMatches = history || [];
+      renderHistoryRecords(currentActiveFilter);
+
+    } catch (err) {
+      console.error("Database connection failure:", err.message);
+      document.getElementById("historyContainer").innerHTML = 
+        `<p class="no-data" style="color: #ff3366;">Imeshindwa kuunganisha kwenye seva. Tafadhali jaribu tena baadae.</p>`;
+    }
+  }
+
+  function filterHistory(gameCategory, element) {
+    currentActiveFilter = gameCategory;
+    
+    const tabs = document.querySelectorAll('.tab');
+    tabs.forEach(t => t.classList.remove('active'));
+    
+    if (element) {
+      element.classList.add('active');
+    }
+    
+    renderHistoryRecords(gameCategory);
+  }
+
+  function renderHistoryRecords(gameFilter) {
+    const container = document.getElementById("historyContainer");
+    container.innerHTML = "";
+
+    // Chuja data kulingana na tab iliyobofya
+    const filtered = gameFilter === 'ALL' 
+      ? cachedMatches 
+      : cachedMatches.filter(item => item.game && item.game.toUpperCase() === gameFilter.toUpperCase());
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<p class="no-data">Hakuna historia ya mechi zilizopatikana kwenye kipengele hiki.</p>`;
+      return;
+    }
+
+    filtered.forEach(data => {
+      const res = data.result ? data.result.toLowerCase() : 'pending';
+      const badgeClass = res === 'win' ? 'win' : (res === 'lose' ? 'lose' : 'pending');
+      
+      // Kushughulikia mfumo wa tarehe
+      let formattedDate = "Muda wa mechi haujulikani";
+      if (data.created_at) {
+          const d = new Date(data.created_at);
+          formattedDate = d.toLocaleDateString('sw-TZ') + " - " + d.toLocaleTimeString('sw-TZ', {hour: '2-digit', minute:'2-digit'});
+      }
+
+      const card = document.createElement("div");
+      card.className = "history-card";
+      card.innerHTML = `
+        <div class="game-info">
+          <span>${data.game || 'GAME'}</span>
+          <b>${data.title || 'Tournament Match'}</b>
+          <p>Fee: ${data.fee || '0'} ${data.coin ? data.coin.toUpperCase() : 'COIN'} | Match ID: #${String(data.id).slice(-5)}</p>
+          <p style="font-size: 11px; color: #777; margin-top: 3px;">📅 ${formattedDate}</p>
+        </div>
+        <div class="badge ${badgeClass}">
+          ${res.toUpperCase()}
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  // Anzisha upakiaji wa data wakati ukurasa unapofunguka
+  window.onload = () => {
+    fetchCloudMatchHistory();
+  };
+</script>
+
+</body>
+</html>

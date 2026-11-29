@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - Live Race</title>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: radial-gradient(circle at center, #140620 0%, #050208 100%); color: #ffffff; min-height: 100vh; padding: 20px 10px; display: flex; flex-direction: column; align-items: center; }
+        
+        .race-universe { width: 100%; max-width: 1400px; background: rgba(10, 4, 15, 0.7); border: 2px solid #a020f0; border-radius: 16px; padding: 20px 10px; overflow-x: auto; }
+        .tracks-container { display: flex; gap: 20px; position: relative; height: 550px; padding: 10px 0; align-items: flex-end; }
+        
+        .road-lane { width: 85px; height: 100%; background: linear-gradient(to top, rgba(20, 10, 30, 0.8), rgba(35, 15, 55, 0.5)); border-left: 2px dashed rgba(160, 32, 240, 0.4); border-right: 2px dashed rgba(160, 32, 240, 0.4); position: relative; flex-shrink: 0; }
+        
+        .player-node { position: absolute; left: 50%; transform: translate(-50%, 0); z-index: 3; transition: bottom 0.8s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
+        .profile-circle { width: 55px; height: 55px; border-radius: 50%; border: 3px solid #a020f0; background: #10051a; overflow: hidden; }
+        .profile-circle img { width: 100%; height: 100%; object-fit: cover; }
+        .points-badge { background: #00ffcc; color: #050208; font-size: 0.65rem; font-weight: 900; padding: 1px 5px; border-radius: 8px; margin-bottom: 5px; }
+        .start-gate { width: 100%; height: 25px; background: #200d33; border-top: 3px solid #00ffcc; position: absolute; bottom: 0; text-align: center; font-size: 0.7rem; color: #00ffcc; padding-top: 3px; }
+        .player-tag { font-size: 0.65rem; color: #fff; background: rgba(0,0,0,0.5); padding: 2px; margin-top: 2px; }
+        
+        .winner .profile-circle { border-color: #ffd700; box-shadow: 0 0 15px #ffd700; }
+        .winner .points-badge { background: #ffd700; }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <header>
+        <h1>DUSKCORE</h1>
+        <p>Live Race Matrix</p>
+        <button id="raceBtn" style="background: #a020f0; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; text-transform: uppercase;">🏁 Race</button>
+    </header>
+
+    <div class="race-universe">
+        <div class="race-board">
+            <div class="finish-gate"><div class="finish-label">Finish Point 80</div></div>
+            <div class="tracks-container" id="raceContainer">
+                <!-- Racers wataingizwa hapa -->
+            </div>
+        </div>
+    </div>
+
+    <button id="raceBtnBottom" style="position: fixed; bottom: 20px; right: 20px; padding: 15px 25px; background: #0099ff; color: white; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; z-index: 1000; text-transform: uppercase; box-shadow: 0 4px 15px rgba(0, 153, 255, 0.3);">🏁 Race</button>
+
+    <script>
+        const supabaseUrl = DUSK_CONFIG.url;
+        const supabaseKey = DUSK_CONFIG.anonKey;
+        const client = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const tournamentId = urlParams.get('tournament_id');
+
+        async function fetchAndRender() {
+            if (!tournamentId) {
+                document.getElementById('raceContainer').innerHTML = '<p style="text-align:center; color:#ff6b6b;">❌ Tournament ID haipo! Toka Code A (dashboard).</p>';
+                return;
+            }
+
+            console.log("Tournament ID:", tournamentId);
+            
+            const { data: participants, error: participantError } = await client
+                .from('asphalt_participants')
+                .select('*')
+                .eq('tournament_id', tournamentId)
+                .order('points', { ascending: false });
+
+            if (participantError) { 
+                console.error("Kosa:", participantError.message || participantError); 
+                document.getElementById('raceContainer').innerHTML = `<p style="color:#ff6b6b;">Kosa: ${participantError.message || 'Unknown error'}</p>`;
+                return; 
+            }
+
+            if (!participants || participants.length === 0) {
+                document.getElementById('raceContainer').innerHTML = '<p style="text-align:center; color:#a020f0;">Hakuna participants.</p>';
+                return;
+            }
+
+            const container = document.getElementById('raceContainer');
+            container.innerHTML = '';
+
+            for (const participant of participants) {
+                const { data: userProfile, error: profileError } = await client
+                    .from('user_profile')
+                    .select('avatar_url')
+                    .eq('username', participant.username)
+                    .single();
+
+                if (profileError) {
+                    console.warn(`Profile error for ${participant.username}:`, profileError.message);
+                }
+
+                const avatarUrl = userProfile?.avatar_url || 'https://via.placeholder.com/55';
+                const percentage = Math.min((participant.points / 80) * 100, 100);
+                const isWinner = participant.points >= 80;
+
+                const lane = document.createElement('div');
+                lane.className = 'road-lane';
+                lane.innerHTML = `
+                    <div class="player-node ${isWinner ? 'winner' : ''}" style="bottom: ${percentage}%;">
+                        <div class="points-badge">${participant.points} pts</div>
+                        <div class="profile-circle">
+                            <img src="${avatarUrl}" onerror="this.src='https://via.placeholder.com/55'">
+                        </div>
+                        <div class="player-tag">${participant.username}</div>
+                    </div>
+                    <div class="start-gate">START</div>
+                `;
+                container.appendChild(lane);
+            }
+        }
+
+        fetchAndRender();
+
+        document.getElementById('raceBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            // Just clickable, no action
+        });
+
+        document.getElementById('raceBtnBottom').addEventListener('click', (e) => {
+            e.preventDefault();
+            // Just clickable, no action
+        });
+
+        client.channel(`participants_${tournamentId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'asphalt_participants', filter: `tournament_id=eq.${tournamentId}` }, payload => {
+                fetchAndRender();
+            })
+            .subscribe();
+    </script>
+</body>
+</html>

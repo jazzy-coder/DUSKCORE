@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P Quick Battle</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #12151c;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+  }
+  .container {
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  .logo {
+    width: 200px;
+    height: 200px;
+    object-fit: cover;
+    border: 2px solid #3a4157;
+    border-radius: 10px;
+    background: #1d2230;
+    margin-bottom: 24px;
+  }
+  form { text-align: left; }
+  label {
+    display: block;
+    margin: 14px 0 6px;
+    font-size: 0.95rem;
+    color: #cfd5e6;
+  }
+  input, select {
+    width: 100%;
+    padding: 12px;
+    font-size: 1rem;
+    border: 2px solid #3a4157;
+    border-radius: 8px;
+    background: #1d2230;
+    color: #fff;
+  }
+  input:focus, select:focus { outline: none; border-color: #f5a623; }
+  button {
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px;
+    font-size: 1.05rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    background: #f5a623;
+    color: #12151c;
+    cursor: pointer;
+  }
+  button:hover { background: #ffb740; }
+  #result {
+    margin-top: 20px;
+    padding: 14px;
+    border-radius: 8px;
+    background: #1d2230;
+    border: 2px solid #3a4157;
+    display: none;
+    text-align: left;
+    line-height: 1.5;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Quick Battle</h1>
+
+    <img class="logo" src="P.Q.M.JPG" alt="P.Q.M logo">
+
+    <form id="battleForm">
+      <label for="username">Enter your PUBG user name:</label>
+      <input type="text" id="username" name="username" placeholder="PUBG user name" required>
+
+      <label for="coinType">Enter coin type:</label>
+      <select id="coinType" name="coinType">
+        <option value="Red">Red</option>
+        <option value="Blue">Blue</option>
+        <option value="Super">Super</option>
+      </select>
+
+      <label for="mode">Enter mode:</label>
+      <select id="mode" name="mode">
+        <option value="1v1">1 V 1</option>
+        <option value="1v1v1">1 V 1 V 1</option>
+        <option value="2v2">2 V 2</option>
+        <option value="4v4">4 V 4</option>
+      </select>
+
+      <button type="submit">Search player</button>
+    </form>
+
+    <div id="result"></div>
+  </div>
+
+<script>
+  const supabaseClient = supabase.createClient(DUSK_CONFIG.url, DUSK_CONFIG.anonKey);
+
+  document.getElementById('battleForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var name = document.getElementById('username').value.trim();
+    var coin = document.getElementById('coinType').value;
+    var mode = document.getElementById('mode').value;
+    var box = document.getElementById('result');
+    var btn = e.target.querySelector('button[type="submit"]');
+
+    function show(html) { box.style.display = 'block'; box.innerHTML = html; }
+    function esc(t) { return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+    if (name.length < 2) { show('Please enter your PUBG user name (at least 2 characters).'); return; }
+
+    btn.disabled = true;
+    show('Searching for a player for <b>' + esc(name) + '</b>...<br>Coin: ' + esc(coin) + ' | Mode: ' + esc(mode));
+
+    try {
+      await window.AUTH.ready;   // login verified by auth.js
+      const { data, error } = await supabaseClient.rpc('find_or_create_pubg_match', {
+        p_coin: coin, p_mode: mode, p_pname: name
+      });
+      if (error) {
+        if (/already have an active match/i.test(error.message)) {
+          show('You already have an active match. Taking you to it...');
+          setTimeout(function () { window.location.href = 'pre-battle.html'; }, 800);
+          return;
+        }
+        throw error;
+      }
+      var row = Array.isArray(data) ? data[0] : data;
+      window.location.href = 'pre-battle.html?match_id=' + encodeURIComponent(row.match_id);
+    } catch (err) {
+      console.error(err);
+      show('Could not start the search: ' + esc(err.message || err));
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

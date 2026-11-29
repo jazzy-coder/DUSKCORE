@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>DUSK MIND - AI Match Resolver</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at center, #160226, #000000);
+      background-attachment: fixed;
+      color: #a020f0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 20px 0 60px 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-sizing: border-box;
+    }
+
+    h2 {
+      text-shadow: 0 0 15px #a020f0;
+      font-size: 1.6rem;
+      letter-spacing: 3px;
+      margin: 0 0 6px 0;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: #888;
+      font-family: monospace;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .box {
+      width: 92%;
+      max-width: 560px;
+      padding: 22px;
+      border: 1px solid rgba(160, 32, 240, 0.5);
+      border-radius: 18px;
+      box-shadow: 0 0 25px rgba(160, 32, 240, 0.2);
+      background: rgba(17, 17, 22, 0.85);
+      backdrop-filter: blur(10px);
+      box-sizing: border-box;
+      margin-bottom: 20px;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      flex: 1;
+      background: rgba(160, 32, 240, 0.08);
+      border: 1px dashed rgba(160, 32, 240, 0.4);
+      border-radius: 12px;
+      padding: 12px 6px;
+      text-align: center;
+    }
+
+    .stat-card .num {
+      font-size: 1.6rem;
+      font-weight: bold;
+      color: #fff;
+      font-family: monospace;
+    }
+
+    .stat-card .label {
+      font-size: 10px;
+      color: #ccc;
+      font-family: monospace;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    button {
+      padding: 13px;
+      background: #a020f0;
+      border: none;
+      color: white;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      transition: 0.3s;
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 15px #a020f0;
+    }
+
+    button:disabled {
+      background: #333;
+      color: #777;
+      cursor: not-allowed;
+    }
+
+    .log-box {
+      width: 92%;
+      max-width: 560px;
+      max-height: 55vh;
+      overflow-y: auto;
+      border: 1px solid rgba(160, 32, 240, 0.3);
+      border-radius: 14px;
+      background: rgba(0,0,0,0.5);
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    .log-entry {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+      border-left: 3px solid #555;
+      color: #ccc;
+      text-align: left;
+    }
+
+    .log-entry.ok { border-left-color: #00ff88; }
+    .log-entry.fail { border-left-color: #ff4d4d; }
+    .log-entry.info { border-left-color: #00ffff; }
+
+    .log-entry .title { color: #fff; font-weight: bold; margin-bottom: 4px; }
+    .empty-msg { color: #666; font-family: monospace; font-size: 13px; text-align: center; padding: 20px 0; }
+  </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+
+<body>
+
+<h2>🧠 DUSK MIND</h2>
+<div class="subtitle">AI Match Resolver — inasoma screenshots kiotomatiki</div>
+
+<div class="box">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="num" id="statPending">-</div>
+      <div class="label">ZINASUBIRI</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="statDone">0</div>
+      <div class="label">ZIMEKAMILIKA</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="statFailed">0</div>
+      <div class="label">ZIMESHINDIKANA</div>
+    </div>
+  </div>
+
+  <button id="runBtn" onclick="autoLoop()">🔎 Kagua Sasa (Manual)</button>
+  <div style="font-size:11px; color:#00ff88; text-align:center; margin-top:8px; font-family:monospace;">🟢 Auto-mode: inajikagua yenyewe kila sekunde 20</div>
+</div>
+
+<div class="log-box" id="logBox">
+  <div class="empty-msg">Bonyeza button hapo juu kuanza...</div>
+</div>
+
+<script>
+// Kuunganisha Supabase Matrix Keys
+const supabaseUrl = DUSK_CONFIG.url;
+const supabaseAnonKey = DUSK_CONFIG.anonKey;
+const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+// =========================================================================
+// ✅ GEMINI API KEY (Google AI Studio) - imewekwa moja kwa moja
+//     ⚠️ MUHIMU: Kwa sababu hii ni HTML/JS pekee (hakuna server), key hii
+//     itaonekana kwa yeyote anayefungua "View Source" ya ukurasa huu.
+//     Tumia ukurasa huu wewe mwenyewe pekee (admin tool), usiushiriki.
+// =========================================================================
+const GEMINI_API_KEY = "AQ.Ab8RN6IH5jSzzY_nLTb-6i7vSn1scG5_IJxzOeuYk5VDyJWsBQ";
+const GEMINI_MODEL = "gemini-flash-latest";
+// =========================================================================
+
+let doneCount = 0;
+let failedCount = 0;
+
+/* === LOG HELPER === */
+function addLog(type, title, detail){
+  const logBox = document.getElementById("logBox");
+  const emptyMsg = logBox.querySelector(".empty-msg");
+  if (emptyMsg) emptyMsg.remove();
+
+  const entry = document.createElement("div");
+  entry.className = "log-entry " + type;
+  entry.innerHTML = `<div class="title">${title}</div><div>${detail}</div>`;
+  logBox.prepend(entry);
+}
+
+function updateStats(){
+  document.getElementById("statDone").innerText = doneCount;
+  document.getElementById("statFailed").innerText = failedCount;
+}
+
+/* === PATA ROWS ZOTE ZENYE SCREENSHOT LAKINI HAKUNA RESULT BADO === */
+async function fetchPendingRows(){
+  const { data, error } = await supabaseClient
+    .from('efootball_quickmatch')
+    .select('*')
+    .not('screenshot_url', 'is', null)
+    .is('result', null);
+
+  if (error) {
+    console.error("❌ Imefeli kupata pending rows:", error);
+    return [];
+  }
+  return data || [];
+}
+
+/* === PAKUA PICHA KUTOKA URL NA UIBADILISHE KUWA BASE64 === */
+async function fetchImageAsBase64(url){
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Imefeli kupakua picha: " + url);
+  const blob = await res.blob();
+  const mediaType = blob.type || 'image/jpeg';
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64 = reader.result.split(',')[1];
+      resolve({ base64, mediaType });
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/* === TUMA SCREENSHOT KWA CLAUDE VISION API - SOMA MAJINA + SCORE, MATCH NA team_name === */
+async function analyzeScreenshotWithGemini(img, teamName){
+  const prompt = `
+Picha hii ni screenshot ya matokeo ya mchezo wa eFootball, inaonyesha majina ya
+timu mbili zilizocheza pamoja na alama (score) zao (mfano: "G.O.A.T (2) vs (3) KIM").
+
+Timu tunayoifuatilia kwenye row hii ya database ni: "${teamName}"
+
+Fanya haya:
+1. Soma majina yote mawili ya timu yanayoonekana kwenye picha, pamoja na alama zao.
+2. Linganisha timu "${teamName}" na majina uliyoyasoma kwenye picha (jina huenda
+   lisiandikwe sawa kabisa herufi kwa herufi - fanya ulinganifu wa kimaana/karibu
+   zaidi, mfano herufi kubwa/ndogo au nafasi tofauti bado ni sawa).
+3. Amua alama (score) ya timu "${teamName}" na ya timu pinzani.
+4. Amua matokeo kwa mtazamo wa timu "${teamName}": "win" kama alama zake ni
+   kubwa zaidi, "lost" kama ni ndogo zaidi, "draw" kama ni sawa.
+
+Jibu KWA JSON PEKEE, bila maandishi mengine yoyote nje ya JSON, kwa muundo huu:
+
+{
+  "matched": <true/false - true kama umeweza kutambua timu "${teamName}" kwenye picha>,
+  "team_score": <namba - alama za "${teamName}">,
+  "opponent_score": <namba - alama za timu pinzani>,
+  "result": "<win/lost/draw>",
+  "confident": <true/false - true kama umesoma picha kwa uhakika>
+}
+`.trim();
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: img.mediaType, data: img.base64 } }
+          ]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: "application/json"
+      }
+    })
+  });
+
+  const data = await response.json();
+
+  if (data.error) {
+    throw new Error("Gemini API error: " + JSON.stringify(data.error));
+  }
+
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+  const cleanText = rawText.replace(/```json|```/g, "").trim();
+
+  try {
+    return JSON.parse(cleanText);
+  } catch (e) {
+    console.error("⚠️ Imefeli kusoma JSON kutoka Gemini:", rawText);
+    return { matched: false, confident: false };
+  }
+}
+
+/* === SHUGHULIKIA ROW MOJA: soma screenshot, linganisha team_name, sasisha DB === */
+async function processRow(row){
+  const label = `#${row.id} — ${row.username || '?'} (${row.team_name || 'bila jina la timu'})`;
+
+  try {
+    if (!row.team_name) {
+      addLog('fail', label, "❌ Row hii haina team_name — haiwezi kulinganishwa. Imerukwa.");
+      failedCount++;
+      updateStats();
+      return;
+    }
+
+    let img;
+    try {
+      img = await fetchImageAsBase64(row.screenshot_url);
+    } catch (imgErr) {
+      addLog('fail', label, `❌ Imefeli KUPAKUA PICHA (screenshot_url). Sababu: ${imgErr.message || imgErr}. Kagua kama URL ipo/inapatikana kwa umma.`);
+      failedCount++;
+      updateStats();
+      return;
+    }
+
+    let analysis;
+    try {
+      analysis = await analyzeScreenshotWithGemini(img, row.team_name);
+    } catch (apiErr) {
+      addLog('fail', label, `❌ Imefeli KUWASILIANA NA GEMINI API. Sababu: ${apiErr.message || apiErr}. Kama ni "Failed to fetch", kagua API key au network.`);
+      failedCount++;
+      updateStats();
+      return;
+    }
+
+    if (!analysis.matched || !analysis.confident) {
+      addLog('fail', label, `⚠️ Imeshindikana kulinganisha timu kwa uhakika kwenye picha. (matched=${analysis.matched}, confident=${analysis.confident})`);
+      failedCount++;
+      updateStats();
+      return;
+    }
+
+    const { error } = await supabaseClient
+      .from('efootball_quickmatch')
+      .update({
+        score: analysis.team_score,
+        result: analysis.result
+      })
+      .eq('id', row.id);
+
+    if (error) throw error;
+
+    addLog('ok', label, `✅ Result: <b>${analysis.result.toUpperCase()}</b> | Score: <b>${analysis.team_score}</b> (opponent: ${analysis.opponent_score})`);
+    doneCount++;
+    updateStats();
+
+  } catch (err) {
+    console.error("❌ Tatizo kushughulikia row:", row.id, err);
+    addLog('fail', label, "❌ Tatizo: " + (err.message || err));
+    failedCount++;
+    updateStats();
+  }
+}
+
+/* === ENDESHA KWA ROWS ZOTE ZINAZOSUBIRI, MOJA BAADA YA NYINGINE === */
+async function runAll(){
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.innerText = "⏳ Inachanganua...";
+
+  const rows = await fetchPendingRows();
+  document.getElementById("statPending").innerText = rows.length;
+
+  if (rows.length === 0) {
+    addLog('info', 'Hakuna kazi', "Hakuna row yenye screenshot isiyokuwa na result kwa sasa.");
+  } else {
+    addLog('info', `Inaanza kuchanganua`, `Rows ${rows.length} zimepatikana zinazosubiri.`);
+    for (const row of rows) {
+      await processRow(row);
+    }
+    addLog('info', 'Imekamilika', `Uchanganuzi wa rows ${rows.length} umekamilika.`);
+  }
+
+  btn.disabled = false;
+  btn.innerText = "🔎 Anza Kuchanganua Matokeo";
+}
+
+/* === ONYESHA IDADI YA ZINAZOSUBIRI, KISHA ANZA KUJIENDESHA YENYEWE MILELE === */
+const AUTO_LOOP_SECONDS = 20; // kila sekunde ngapi ikague rows mpya
+
+let autoRunning = false;
+
+window.onload = async () => {
+  const rows = await fetchPendingRows();
+  document.getElementById("statPending").innerText = rows.length;
+
+  addLog('info', '🟢 Mfumo umewashwa', `Utaendelea kukagua rows mpya kila sekunde ${AUTO_LOOP_SECONDS}, bila kuhitaji kubonyeza chochote. Acha ukurasa huu wazi.`);
+
+  // Anza mzunguko wa kwanza mara moja
+  autoLoop();
+
+  // Kisha rudia kila AUTO_LOOP_SECONDS sekunde, milele
+  setInterval(autoLoop, AUTO_LOOP_SECONDS * 1000);
+};
+
+async function autoLoop(){
+  if (autoRunning) return; // epuka mizunguko miwili ikiendesha kwa wakati mmoja
+  autoRunning = true;
+
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.innerText = "⏳ Inachanganua...";
+
+  try {
+    const rows = await fetchPendingRows();
+    document.getElementById("statPending").innerText = rows.length;
+
+    if (rows.length > 0) {
+      addLog('info', `🔄 Auto-check`, `Rows ${rows.length} mpya zimepatikana. Inachanganua...`);
+      for (const row of rows) {
+        await processRow(row);
+      }
+    }
+  } catch (err) {
+    console.error("❌ Tatizo kwenye auto-loop:", err);
+    addLog('fail', 'Auto-loop error', String(err.message || err));
+  } finally {
+    autoRunning = false;
+    btn.disabled = false;
+    btn.innerText = "🔎 Kagua Sasa (Manual)";
+  }
+}
+</script>
+
+</body>
+</html>

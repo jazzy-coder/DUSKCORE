@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <title>DUSKCORE SECURE RECORDER</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Supabase Library SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+    <style>
+        :root { 
+            --bg: #050505; 
+            --panel: rgba(17, 17, 22, 0.85); 
+            --primary: #a020f0; 
+            --danger: #ff3333; 
+            --success: #00ff88;
+        }
+        
+        body { 
+            background: radial-gradient(circle at center, #160226, #000000);
+            background-attachment: fixed;
+            color: white; 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            display: flex; 
+            flex-direction: column;
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            text-shadow: 0 0 15px var(--primary);
+            font-size: 2rem;
+            letter-spacing: 3px;
+            margin: 0 0 5px 0;
+            text-transform: uppercase;
+        }
+
+        .user-welcome {
+            font-size: 13px;
+            color: var(--success);
+            margin-bottom: 25px;
+            font-weight: bold;
+            font-family: monospace;
+            letter-spacing: 2px;
+            text-shadow: 0 0 8px rgba(0, 255, 136, 0.4);
+        }
+
+        .container { 
+            background: var(--panel); 
+            padding: 30px 20px; 
+            border-radius: 20px; 
+            text-align: center; 
+            border: 1px solid rgba(160, 32, 240, 0.4); 
+            width: 100%;
+            max-width: 420px; 
+            box-shadow: 0 0 25px rgba(160, 32, 240, 0.15);
+            backdrop-filter: blur(10px);
+            box-sizing: border-box;
+        }
+
+        .preview-box { 
+            width: 100%; 
+            height: 220px; 
+            background: #000; 
+            margin: 20px 0; 
+            border: 2px dashed rgba(160, 32, 240, 0.5); 
+            border-radius: 12px;
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            position: relative;
+            overflow: hidden;
+        }
+
+        video { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover;
+            display: none; 
+        }
+
+        #placeholder {
+            color: #666;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        .floating-widget { 
+            position: fixed; 
+            top: 20px; 
+            right: 20px; 
+            background: rgba(5, 5, 5, 0.95); 
+            padding: 15px; 
+            border-radius: 12px; 
+            border-left: 4px solid var(--primary); 
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            display: none; 
+            cursor: move; 
+            z-index: 9999; 
+            text-align: left;
+            min-width: 120px;
+        }
+
+        .btn { 
+            padding: 14px; 
+            border: none; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            width: 100%; 
+            font-size: 14px;
+            letter-spacing: 1px;
+            transition: 0.3s;
+            box-sizing: border-box;
+        }
+
+        .btn-start { 
+            background: var(--primary); 
+            color: white; 
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        .btn-stop { 
+            background: var(--danger); 
+            color: white; 
+            margin-top: 12px; 
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px var(--danger);
+        }
+
+        .btn:disabled {
+            background: #25252b;
+            color: #666;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        #status {
+            margin-top: 18px; 
+            font-size: 13px; 
+            font-family: monospace;
+        }
+
+        /* DASHBOARD BUTTON */
+        .dashboard {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 24px;
+            background: var(--primary);
+            color: black;
+            border-radius: 50px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 0 20px rgba(160, 32, 240, 0.5);
+            transition: 0.3s;
+            z-index: 100;
+        }
+
+        .dashboard:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 0 25px var(--primary);
+        }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <!-- Floating UI -->
+    <div id="floatingTimer" class="floating-widget">
+        <div style="color:var(--danger); font-size:11px; font-weight:bold; letter-spacing:1px;">● LIVE RECORDING</div>
+        <div id="widgetTime" style="font-size:22px; font-weight:bold; margin: 4px 0;">00:00</div>
+        <div id="realTime" style="font-size:10px; color:#888;"></div>
+    </div>
+
+    <!-- Main UI -->
+    <div class="container">
+        <h1>DUSKCORE <span style="color:var(--primary)">RECORDER</span></h1>
+        <div class="user-welcome" id="recUserWelcome">PLAYER: SECURING MATRIX...</div>
+        
+        <div class="preview-box">
+            <video id="preview" autoplay muted></video>
+            <div id="placeholder">🔴 Kioo cha Hakiki ya Kurekodi</div>
+        </div>
+        
+        <button id="startBtn" class="btn btn-start">ANZA KUREKODI KIOO</button>
+        <button id="stopBtn" class="btn btn-stop" disabled>SIMAMISHA NA UPLOAD</button>
+        
+        <div id="status" style="color: var(--primary);">Tayari kuanza...</div>
+    </div>
+
+    <!-- DASHBOARD REDIRECT -->
+    <a class="dashboard" href="dashboard.html">Dashboard</a>
+
+    <script>
+        // Kuunganisha Supabase Matrix Keys
+        const supabaseUrl = DUSK_CONFIG.url;
+        const supabaseAnonKey = DUSK_CONFIG.anonKey;
+
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+        // Uhakiki wa mchezaji aliyopo sasa hivi kwenye kifaa hiki
+        const currentUser = localStorage.getItem("dusk_username");
+        if (!currentUser) {
+            alert("Tafadhali nenda kalogin kwanza ili kupata ufikiaji wa Mfumo wa Kurekodi!");
+            window.location.href = "login.html";
+        }
+
+        // Kadi ya utambulisho ya mchezaji juu ya kioo
+        document.getElementById("recUserWelcome").innerText = `PLAYER: @${currentUser.toUpperCase()}`;
+
+        let mediaRecorder, startTime, timerInterval, recordedChunks = [];
+        const startBtn = document.getElementById('startBtn'), stopBtn = document.getElementById('stopBtn');
+        const widget = document.getElementById('floatingTimer');
+        const statusDiv = document.getElementById('status');
+
+        // Drag functionality kwa ajili ya Floating Widget ya Kompyuta/Simu
+        let isDragging = false;
+        widget.onmousedown = () => isDragging = true;
+        document.onmousemove = (e) => { if(isDragging) { widget.style.left = e.clientX - 50 + 'px'; widget.style.top = e.clientY - 25 + 'px'; }};
+        document.onmouseup = () => isDragging = false;
+
+        startBtn.onclick = async () => {
+            try {
+                // Kuanzisha Media Stream ya kioo na mfumo wa sauti wa ndani
+                const stream = await navigator.mediaDevices.getDisplayMedia({ 
+                    video: { displaySurface: "monitor" }, 
+                    audio: true 
+                });
+                
+                document.getElementById('preview').srcObject = stream;
+                document.getElementById('preview').style.display = 'block';
+                document.getElementById('placeholder').style.display = 'none';
+
+                recordedChunks = []; 
+                mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+                
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) {
+                        recordedChunks.push(e.data);
+                    }
+                };
+                
+                mediaRecorder.onstop = async () => {
+                    statusDiv.style.color = "var(--primary)";
+                    statusDiv.innerText = "⚡ Inatengeneza faili la video...";
+                    
+                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                    statusDiv.innerText = "🚀 Inapakia video kwenye Duskcore Storage...";
+                    
+                    // Kutengeneza jina la kipekee linalomtambua mchezaji moja kwa moja
+                    const timestamp = new Date().toISOString().replace(/[-:.]/g, "").substring(0, 15);
+                    const fileName = `${currentUser}_rec_${timestamp}.webm`;
+
+                    try {
+                        // Kupakia video live kwenye Supabase Storage Bucket ya 'videos'
+                        const { data, error } = await supabaseClient.storage
+                            .from('videos')
+                            .upload(fileName, blob, {
+                                cacheControl: '3600',
+                                upsert: false,
+                                contentType: 'video/webm'
+                            });
+
+                        if (error) throw error;
+
+                        statusDiv.style.color = "var(--success)";
+                        statusDiv.innerText = "✓ Video imehifadhiwa Cloud kwa uhakiki!";
+                        alert("Mchakato Umekamilika kikamilifu! Jina la faili lako: " + fileName);
+
+                    } catch (uploadError) {
+                        console.error("Upload failed:", uploadError);
+                        statusDiv.style.color = "var(--danger)";
+                        statusDiv.innerText = "❌ Upload imefeli! Faili linapakuliwa kwenye kifaa chako kama backup.";
+                        
+                        // Local Backup download link kama mtandao ukizingua kabisa
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url; 
+                        a.download = fileName; 
+                        a.click();
+                    }
+                    
+                    recordedChunks = [];
+                };
+
+                // Inaanza kurekodi vipande vya video kila baada ya sekunde 1
+                mediaRecorder.start(1000); 
+                startTime = Date.now();
+                
+                timerInterval = setInterval(() => {
+                    const diff = new Date(Date.now() - startTime);
+                    document.getElementById('widgetTime').innerText = `${String(diff.getUTCMinutes()).padStart(2,'0')}:${String(diff.getUTCSeconds()).padStart(2,'0')}`;
+                    document.getElementById('realTime').innerText = new Date().toLocaleTimeString();
+                }, 1000);
+
+                widget.style.display = 'block';
+                startBtn.disabled = true; 
+                stopBtn.disabled = false;
+                statusDiv.style.color = "var(--danger)";
+                statusDiv.innerText = "● Recording Matrix is Active...";
+
+                // Kuzima kurekodi kama mchezaji akibonyeza "Stop sharing" ya kivinjari cha ndani
+                stream.getVideoTracks()[0].onended = () => {
+                    stopRecording();
+                };
+
+            } catch (err) {
+                console.error("Ufikiaji umekataliwa:", err);
+                statusDiv.style.color = "var(--danger)";
+                statusDiv.innerText = "⚠️ Ruhusa imekataliwa au kivinjari hakisuport mfumo huu.";
+            }
+        };
+
+        stopBtn.onclick = () => {
+            stopRecording();
+        };
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+            }
+            if (document.getElementById('preview').srcObject) {
+                document.getElementById('preview').srcObject.getTracks().forEach(t => t.stop());
+            }
+            clearInterval(timerInterval);
+            widget.style.display = 'none';
+            startBtn.disabled = false; 
+            stopBtn.disabled = true;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - Single Knockout</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: radial-gradient(circle at center, #140620 0%, #050208 100%); color: #ffffff; min-height: 100vh; padding: 15px 5px; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
+        header { text-align: center; margin-bottom: 15px; width: 100%; }
+        header h1 { font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; color: #fff; text-shadow: 0 0 10px #a020f0, 0 0 20px #ff0055; margin-bottom: 3px; }
+        header p { color: #00ffcc; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .debug-box { 
+            background: rgba(255, 100, 100, 0.1); 
+            border: 2px solid #ff6464; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin: 15px auto; 
+            max-width: 600px;
+            width: 90%;
+            font-size: 12px;
+            font-family: monospace;
+            max-height: 300px;
+            overflow-y: auto;
+            text-align: left;
+            color: #ffb3b3;
+        }
+
+        .match-section { 
+            background: rgba(160, 32, 240, 0.15); 
+            border: 1px solid rgba(160, 32, 240, 0.4); 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin-top: 15px; 
+            max-width: 600px; 
+            margin-left: auto; 
+            margin-right: auto; 
+        }
+        .match-section h3 { color: #00ffcc; margin: 0 0 5px 0; }
+        
+        #startBtn {
+            padding: 15px 30px;
+            background: #a020f0;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            width: 100%;
+            transition: 0.3s;
+        }
+        
+        #statusMsg {
+            color: #ffeb3b;
+            font-size: 14px;
+            margin-top: 10px;
+            display: block;
+        }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <header>
+        <h1>DUSKCORE TOURNAMENT</h1>
+        <p>Single Knockout - Instant Knockout</p>
+        
+        <div class="match-section">
+            <h3>Debug Console</h3>
+            <div id="debugBox" class="debug-box">Initializing...</div>
+        </div>
+
+        <div class="match-section">
+            <div style="margin-bottom: 10px;">
+                <h3>Your Match</h3>
+                <button id="startBtn" onclick="startMatch()" disabled>
+                    LOADING...
+                </button>
+                <span id="statusMsg">Inatafuta taarifa za mechi...</span>
+            </div>
+        </div>
+    </header>
+
+  <script>
+    const debugBox = document.getElementById('debugBox');
+    
+    function addDebug(msg) {
+        const timestamp = new Date().toLocaleTimeString();
+        debugBox.innerHTML += `[${timestamp}] ${msg}<br>`;
+        debugBox.scrollTop = debugBox.scrollHeight;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const sb = supabase.createClient(
+            DUSK_CONFIG.url, 
+            DUSK_CONFIG.anonKey
+        );
+        
+        const tid = new URLSearchParams(window.location.search).get('tournament_id');
+        
+        addDebug(`🔍 Tournament ID: ${tid}`);
+        addDebug(`📱 Username: ${localStorage.getItem("dusk_username") || "NOT SET"}`);
+
+        if (!tid) {
+            addDebug(`❌ ERROR: Tournament ID missing from URL!`);
+            return;
+        }
+
+        async function testConnection() {
+            try {
+                addDebug("🔗 Testing Supabase connection...");
+                
+                const { data, error } = await sb
+                    .from('tournaments')
+                    .select('id, title')
+                    .eq('id', tid)
+                    .single();
+
+                if (error) {
+                    addDebug(`❌ Tournament query error:`);
+                    addDebug(`   Code: ${error.code || 'N/A'}`);
+                    addDebug(`   Message: ${error.message || 'N/A'}`);
+                    addDebug(`   Details: ${error.details || 'N/A'}`);
+                    return false;
+                }
+
+                if (data) {
+                    addDebug(`✅ Tournament found: ${data.title}`);
+                } else {
+                    addDebug(`⚠️ Tournament ID not found in database`);
+                }
+
+                return true;
+            } catch (err) {
+                addDebug(`❌ Unexpected error: ${err.message}`);
+                return false;
+            }
+        }
+
+        async function testAsphaltTable() {
+            try {
+                addDebug(`📥 Checking asphalt_participants table...`);
+                
+                const { data, error, status } = await sb
+                    .from('asphalt_participants')
+                    .select('*')
+                    .eq('tournament_id', tid)
+                    .limit(5);
+
+                if (error) {
+                    addDebug(`❌ asphalt_participants error:`);
+                    addDebug(`   Status: ${status}`);
+                    addDebug(`   Code: ${error.code || 'N/A'}`);
+                    addDebug(`   Message: ${error.message || 'N/A'}`);
+                    
+                    // Try alternative table names
+                    addDebug(`🔄 Trying chess_participants...`);
+                    const { data: alt, error: altErr } = await sb
+                        .from('chess_participants')
+                        .select('*')
+                        .eq('tournament_id', tid)
+                        .limit(5);
+                    
+                    if (altErr) {
+                        addDebug(`❌ chess_participants also failed: ${altErr.message}`);
+                    } else if (alt) {
+                        addDebug(`✅ Data found in chess_participants: ${alt.length} records`);
+                        alt.forEach((p, i) => {
+                            addDebug(`   ${i+1}. ${p.username}`);
+                        });
+                    }
+                    return false;
+                }
+
+                if (!data || data.length === 0) {
+                    addDebug(`⚠️ No participants registered yet (tournament_id=${tid})`);
+                    addDebug(`📊 Check if tournament_id value is correct in URL`);
+                    return false;
+                }
+
+                addDebug(`✅ Found ${data.length} participants:`);
+                data.forEach((p, i) => {
+                    addDebug(`   ${i+1}. ${p.username}`);
+                });
+
+                return true;
+
+            } catch (err) {
+                addDebug(`❌ Unexpected error: ${err.message}`);
+                return false;
+            }
+        }
+
+        async function runTests() {
+            addDebug(`\n🧪 RUNNING DIAGNOSTICS...\n`);
+            
+            const test1 = await testConnection();
+            addDebug("");
+            const test2 = await testAsphaltTable();
+            
+            addDebug("\n📋 SUMMARY:");
+            addDebug(`Tournament accessible: ${test1 ? '✅' : '❌'}`);
+            addDebug(`Participants found: ${test2 ? '✅' : '❌'}`);
+        }
+
+        // Run tests after 1 second
+        setTimeout(runTests, 1000);
+    });
+  </script>
+</body>
+</html>

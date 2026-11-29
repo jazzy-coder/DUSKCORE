@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>DUSKCORE - PvP Match</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Supabase Library SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at center, #160226, #000000);
+      background-attachment: fixed;
+      color: #a020f0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+
+    h2 {
+      text-shadow: 0 0 15px #a020f0;
+      font-size: 1.8rem;
+      letter-spacing: 3px;
+      margin: 0 0 20px 0;
+      text-transform: uppercase;
+    }
+
+    .box {
+      width: 90%;
+      max-width: 420px;
+      padding: 25px 20px;
+      border: 1px solid rgba(160, 32, 240, 0.5);
+      border-radius: 20px;
+      box-shadow: 0 0 25px rgba(160, 32, 240, 0.2);
+      background: rgba(17, 17, 22, 0.85);
+      backdrop-filter: blur(10px);
+      box-sizing: border-box;
+    }
+
+    /* VS SECTION */
+    .vs-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .player-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 110px;
+    }
+
+    .avatar {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #a020f0;
+      box-shadow: 0 0 15px rgba(160, 32, 240, 0.5);
+      background: #16161a;
+    }
+
+    .player-name {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #fff;
+      font-family: monospace;
+      letter-spacing: 1px;
+      word-break: break-all;
+    }
+
+    .vs-badge {
+      font-size: 20px;
+      font-weight: bold;
+      color: #00ffff;
+      text-shadow: 0 0 10px #00ffff;
+    }
+
+    .room-code-tag {
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(0, 255, 136, 0.12);
+      border: 1px solid rgba(0, 255, 136, 0.5);
+      color: #00ff88;
+      font-family: monospace;
+      font-size: 11px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.2s;
+      display: none;
+      white-space: nowrap;
+    }
+
+    .room-code-tag:hover {
+      background: rgba(0, 255, 136, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .room-code-tag:active {
+      transform: scale(0.96);
+    }
+
+    /* COUNTDOWN */
+    .countdown-box {
+      margin: 20px 0;
+      padding: 20px;
+      border-radius: 14px;
+      background: rgba(160, 32, 240, 0.08);
+      border: 1px dashed rgba(160, 32, 240, 0.4);
+    }
+
+    .countdown-label {
+      font-size: 12px;
+      color: #ccc;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+      font-family: monospace;
+    }
+
+    .countdown-timer {
+      font-size: 2.4rem;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 0 15px #a020f0;
+      font-family: monospace;
+      letter-spacing: 2px;
+    }
+
+    /* UPLOAD SECTION */
+    .upload-section {
+      margin-top: 20px;
+      text-align: left;
+    }
+
+    .upload-note {
+      font-size: 12px;
+      color: #ff6b6b;
+      font-family: monospace;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .upload-note.ready {
+      color: #00ff88;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 10px;
+      border: 1px solid #25252b;
+      background: #16161a;
+      color: #ccc;
+      box-sizing: border-box;
+      font-size: 13px;
+    }
+
+    button {
+      padding: 12px;
+      margin-top: 10px;
+      background: #a020f0;
+      border: none;
+      color: white;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      transition: 0.3s;
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 15px #a020f0;
+    }
+
+    button:disabled {
+      background: #333;
+      color: #777;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      margin-top: 12px;
+      font-size: 13px;
+      font-family: monospace;
+      color: #00ffff;
+    }
+
+    .preview {
+      margin-top: 10px;
+      max-width: 100%;
+      border-radius: 10px;
+      display: none;
+      border: 1px solid rgba(160, 32, 240, 0.4);
+    }
+
+    .room-info {
+      font-size: 12px;
+      color: #888;
+      font-family: monospace;
+      margin-bottom: 15px;
+      letter-spacing: 1px;
+    }
+
+    .team-input-box {
+      margin-bottom: 15px;
+      text-align: left;
+    }
+
+    .team-input-box label {
+      font-size: 12px;
+      color: #ccc;
+      font-family: monospace;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .team-input-box input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #25252b;
+      background: #16161a;
+      color: white;
+      box-sizing: border-box;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .team-input-box input:focus {
+      border-color: #a020f0;
+    }
+
+    .team-saved-tag {
+      font-size: 11px;
+      color: #00ff88;
+      margin-top: 5px;
+      display: none;
+      font-family: monospace;
+    }
+  </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+
+<body>
+
+<h2>⚔️ PVP MATCH</h2>
+
+<div class="box">
+
+  <div class="room-info" id="roomInfo">Inapakia taarifa za match...</div>
+
+  <!-- TEAM NAME INPUT (INAHITAJIKA KABLA YA KUUPLOAD, KWA AI KUTAMBUA MSHINDI) -->
+  <div class="team-input-box">
+    <label for="teamNameInput">Timu unayocheza nayo (mfano: Chelsea B)</label>
+    <input type="text" id="teamNameInput" placeholder="Weka jina la timu yako...">
+  </div>
+
+  <!-- ROOM CODE INPUT -->
+  <div class="team-input-box">
+    <label for="roomCodeInput">Room Code</label>
+    <input type="text" id="roomCodeInput" placeholder="Weka room code...">
+  </div>
+
+  <div style="text-align: left; margin-bottom: 10px;">
+    <button id="sendInfoBtn" onclick="saveMatchInfo()" style="width: auto; display: inline-block; padding: 8px 22px; font-size: 13px; margin-top: 2px;">📤 Tuma</button>
+  </div>
+  <div class="team-saved-tag" id="teamSavedTag">✅ Taarifa zimehifadhiwa</div>
+
+  <!-- VS DISPLAY -->
+  <div class="vs-row">
+    <div class="player-card">
+      <img class="avatar" id="avatarA" src="" alt="A">
+      <div class="player-name" id="nameA">...</div>
+      <div class="room-code-tag" id="roomCodeA" onclick="copyRoomCode('A')">📋 ...</div>
+    </div>
+    <div class="vs-badge">VS</div>
+    <div class="player-card">
+      <img class="avatar" id="avatarB" src="" alt="B">
+      <div class="player-name" id="nameB">...</div>
+      <div class="room-code-tag" id="roomCodeB" onclick="copyRoomCode('B')">📋 ...</div>
+    </div>
+  </div>
+
+  <!-- COUNTDOWN -->
+  <div class="countdown-box">
+    <div class="countdown-label" id="countdownLabel">MECHI INAANZA BAADA YA</div>
+    <div class="countdown-timer" id="countdownTimer">10</div>
+  </div>
+
+  <!-- UPLOAD SECTION -->
+  <div class="upload-section">
+    <p class="upload-note" id="uploadNote">🔒 Upload itafunguliwa baada ya dakika 10 za mechi</p>
+    <input type="file" id="screenshotFile" accept="image/*" disabled>
+    <img class="preview" id="previewImg">
+    <button id="uploadBtn" onclick="uploadScreenshot()" disabled>Submit Screenshot ya Ushindi</button>
+    <div class="status-msg" id="statusMsg"></div>
+  </div>
+
+</div>
+
+<script>
+// Kuunganisha Supabase Matrix Keys
+const supabaseUrl = DUSK_CONFIG.url;
+const supabaseAnonKey = DUSK_CONFIG.anonKey;
+const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+// Uhakiki wa mchezaji wa sasa
+let currentUser = localStorage.getItem("dusk_username");
+if (!currentUser) {
+  alert("Tafadhali nenda kalogin kwanza!");
+  window.location.href = "login.html";
+}
+
+// ===== TID KUTOKA URL (board.html inatuma hii) =====
+const tid = new URLSearchParams(window.location.search).get('tid');
+if (!tid) {
+  alert("Tournament ID haipatikani. Rudi board.html kwanza.");
+  window.location.href = "board.html";
+}
+
+// ===== HAKUNA roomCode/localStorage TENA =====
+// matchInfo sasa inajazwa moja kwa moja hapa chini kwa kutafuta
+// wave inayosubiri ya currentUser + opponent wake kutoka
+// timetable_standing, kisha rowId halisi kutoka Tournaments_matches.
+let matchInfo = { rowId: null, opponent: null, wave: null };
+
+const READY_SECONDS = 10;
+const MATCH_SECONDS = 20 * 60; // dakika 20
+const UPLOAD_LOCK_SECONDS = 10 * 60; // dakika 10 za mwanzo zimefungwa
+
+let matchElapsedSeconds = 0;
+let uploadUnlocked = false;
+let countdownInterval = null;
+
+/* === TAFUTA MATCH YA SASA (tid + currentUser) - HAKUNA roomCode TENA === */
+async function findCurrentMatch(){
+  try {
+    // 1) Pata wave inayosubiri ya currentUser
+    const { data: row, error } = await supabaseClient
+      .from('timetable_standing')
+      .select('*')
+      .eq('tournament_id', tid)
+      .eq('username', currentUser)
+      .eq('results', 'pending')
+      .order('wave', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!row) {
+      alert("Hakuna match inayosubiri kwa sasa. Rudi board.html.");
+      window.location.href = "board.html?tid=" + tid;
+      return false;
+    }
+
+    // 2) Pata opponent: wave+status sawa, username tofauti
+    const { data: oppRows } = await supabaseClient
+      .from('timetable_standing')
+      .select('*')
+      .eq('tournament_id', tid)
+      .eq('wave', row.wave)
+      .eq('status', row.status)
+      .neq('username', currentUser);
+
+    const opponentRow = (oppRows && oppRows.length > 0) ? oppRows[0] : null;
+
+    if (!opponentRow) {
+      alert("Opponent hajapatikana kwa wave hii. Rudi board.html.");
+      window.location.href = "board.html?tid=" + tid;
+      return false;
+    }
+
+    matchInfo.wave = row.wave;
+    matchInfo.opponent = opponentRow.username;
+
+    // 3) Pata rowId halisi kutoka Tournaments_matches
+    //    (String() inatumika kwa sababu column ya wave humo ni TEXT)
+    const { data: matchRows, error: mErr } = await supabaseClient
+      .from('Tournaments_matches')
+      .select('*')
+      .eq('tournament_id', tid)
+      .eq('wave', String(row.wave));
+
+    if (mErr) throw mErr;
+
+    const matchRow = (matchRows || []).find(m =>
+      (m.player1 === currentUser || m.player2 === currentUser) &&
+      (m.player1 === matchInfo.opponent || m.player2 === matchInfo.opponent)
+    );
+
+    if (!matchRow) {
+      alert("Match haikupatikana kwenye Tournaments_matches. Rudi board.html.");
+      window.location.href = "board.html?tid=" + tid;
+      return false;
+    }
+
+    matchInfo.rowId = matchRow.id;
+
+    // ===== ONYESHA TAARIFA (BILA roomCode) =====
+    document.getElementById("roomInfo").innerText = `WAVE ${matchInfo.wave} | VS ${matchInfo.opponent}`;
+    document.getElementById("nameA").innerText = "@" + currentUser;
+    document.getElementById("nameB").innerText = "@" + matchInfo.opponent;
+
+    return true;
+  } catch (err) {
+    console.error("❌ Tatizo kutafuta match:", err);
+    alert("Imeshindikana kupata taarifa za match. Rudi board.html.");
+    window.location.href = "board.html?tid=" + tid;
+    return false;
+  }
+}
+
+/* === PAKUA ROOM CODE ZA WACHEZAJI WOTE WAWILI NA ZIONYESHE (COPY-ABLE) === */
+let roomCodes = { A: null, B: null };
+
+async function loadRoomCodes(){
+  if (!matchInfo.wave) return;
+  try {
+    const { data, error } = await supabaseClient
+      .from('timetable_standing')
+      .select('username, room_code, username_game')
+      .eq('tournament_id', tid)
+      .eq('wave', matchInfo.wave)
+      .in('username', [currentUser, matchInfo.opponent]);
+
+    if (error) throw error;
+
+    const myRow = data ? data.find(r => r.username === currentUser) : null;
+    const oppRow = data ? data.find(r => r.username === matchInfo.opponent) : null;
+
+    updateRoomCodeTag('roomCodeA', myRow, 'A');
+    updateRoomCodeTag('roomCodeB', oppRow, 'B');
+  } catch (err) {
+    console.error("❌ Imefeli kupakua room codes:", err);
+  }
+}
+
+function updateRoomCodeTag(elId, row, which){
+  const el = document.getElementById(elId);
+  if (row && row.room_code) {
+    el.innerText = "📋 " + row.room_code;
+    el.style.display = "inline-block";
+    roomCodes[which] = row.room_code;
+  } else {
+    el.innerText = "⏳ Bado hajatuma...";
+    el.style.display = "inline-block";
+    roomCodes[which] = null;
+  }
+}
+
+/* === BONYEZA KUCOPY ROOM CODE (YA MWENYEWE AU YA OPPONENT) === */
+function copyRoomCode(which){
+  const code = roomCodes[which];
+  if (!code) return; // hakuna bado cha kucopy
+
+  const el = document.getElementById(which === 'A' ? 'roomCodeA' : 'roomCodeB');
+  const original = el.innerText;
+
+  const doFeedback = () => {
+    el.innerText = "✅ Imecopy!";
+    setTimeout(() => { el.innerText = original; }, 1200);
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(doFeedback).catch(() => {
+      alert("Room code: " + code);
+    });
+  } else {
+    // Fallback kwa vivinjari vya zamani
+    const tmp = document.createElement("textarea");
+    tmp.value = code;
+    document.body.appendChild(tmp);
+    tmp.select();
+    try { document.execCommand("copy"); doFeedback(); } catch (e) { alert("Room code: " + code); }
+    document.body.removeChild(tmp);
+  }
+}
+
+/* === TUMA JINA LA TIMU + ROOM CODE KWENYE timetable_standing === */
+async function saveMatchInfo(){
+  const teamName = document.getElementById("teamNameInput").value.trim();
+  const roomCode = document.getElementById("roomCodeInput").value.trim();
+
+  if (!teamName || !roomCode) {
+    alert("Tafadhali jaza jina la timu na room code kabla ya kutuma!");
+    return;
+  }
+
+  if (!matchInfo.wave) {
+    alert("Taarifa za match hazijapatikana bado. Subiri kidogo kisha jaribu tena.");
+    return;
+  }
+
+  const sendBtn = document.getElementById("sendInfoBtn");
+  sendBtn.disabled = true;
+
+  try {
+    let { error } = await supabaseClient
+      .from('timetable_standing')
+      .update({ username_game: teamName, room_code: roomCode })
+      .eq('tournament_id', tid)
+      .eq('username', currentUser)
+      .eq('wave', matchInfo.wave);
+
+    if (error) throw error;
+
+    document.getElementById("teamSavedTag").style.display = "block";
+    await loadRoomCodes();
+  } catch (error) {
+    console.error("Imefeli kuhifadhi taarifa:", error);
+    alert("Imeshindikana kutuma taarifa. Jaribu tena.");
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+/* === WEKA STATUS 'in_progress...' NA MUDA WA KUANZA WA MECHI === */
+async function markMatchInProgress(){
+  if (!matchInfo.rowId) return;
+  try {
+    await supabaseClient
+      .from('Tournaments_matches')
+      .update({
+        status: 'in_progress...',
+        match_started_at: new Date().toISOString()
+      })
+      .eq('id', matchInfo.rowId);
+  } catch (error) {
+    console.error("Imefeli kuweka status ya in_progress:", error);
+  }
+}
+
+/* === PAKUA AVATAR ZA WACHEZAJI WOTE WAWILI (A na B) KUTOKA user_profile === */
+async function loadAvatars(){
+  try {
+    let { data, error } = await supabaseClient
+      .from('user_profile')
+      .select('username, avatar_url')
+      .in('username', [currentUser, matchInfo.opponent]);
+
+    if (error) throw error;
+
+    const defaultAvatar = "https://api.dicebear.com/7.x/identicon/svg?seed=";
+
+    let myProfile = data ? data.find(p => p.username === currentUser) : null;
+    let oppProfile = data ? data.find(p => p.username === matchInfo.opponent) : null;
+
+    document.getElementById("avatarA").src = (myProfile && myProfile.avatar_url) ? myProfile.avatar_url : defaultAvatar + currentUser;
+    document.getElementById("avatarB").src = (oppProfile && oppProfile.avatar_url) ? oppProfile.avatar_url : defaultAvatar + matchInfo.opponent;
+
+  } catch (error) {
+    console.error("Imefeli kupakua avatars:", error);
+    // Fallback avatars endapo Supabase itashindwa kujibu
+    document.getElementById("avatarA").src = "https://api.dicebear.com/7.x/identicon/svg?seed=" + currentUser;
+    document.getElementById("avatarB").src = "https://api.dicebear.com/7.x/identicon/svg?seed=" + matchInfo.opponent;
+  }
+}
+
+/* === FORMAT SEKUNDE KUWA MM:SS === */
+function formatTime(totalSeconds){
+  const m = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+  const s = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/* === COUNTDOWN YA SEKUNDE 10 (ANDAA) === */
+function startReadyCountdown(){
+  let remaining = READY_SECONDS;
+  document.getElementById("countdownLabel").innerText = "MECHI INAANZA BAADA YA";
+  document.getElementById("countdownTimer").innerText = remaining;
+
+  countdownInterval = setInterval(() => {
+    remaining--;
+    if (remaining <= 0) {
+      clearInterval(countdownInterval);
+      startMatchCountdown();
+    } else {
+      document.getElementById("countdownTimer").innerText = remaining;
+    }
+  }, 1000);
+}
+
+/* === COUNTDOWN YA DAKIKA 20 (MECHI INAENDELEA) === */
+function startMatchCountdown(){
+  let remaining = MATCH_SECONDS;
+  document.getElementById("countdownLabel").innerText = "MUDA WA MECHI UNAOBAKI";
+  document.getElementById("countdownTimer").innerText = formatTime(remaining);
+
+  countdownInterval = setInterval(() => {
+    remaining--;
+    matchElapsedSeconds = MATCH_SECONDS - remaining;
+
+    document.getElementById("countdownTimer").innerText = formatTime(Math.max(remaining, 0));
+
+    // Fungua upload baada ya dakika 10 za mwanzo kupita
+    if (!uploadUnlocked && matchElapsedSeconds >= UPLOAD_LOCK_SECONDS) {
+      unlockUpload();
+    }
+
+    if (remaining <= 0) {
+      clearInterval(countdownInterval);
+      document.getElementById("countdownLabel").innerText = "MUDA WA MECHI UMEISHA";
+    }
+  }, 1000);
+}
+
+/* === FUNGUA UWEZO WA KU-UPLOAD SCREENSHOT === */
+function unlockUpload(){
+  uploadUnlocked = true;
+  document.getElementById("screenshotFile").disabled = false;
+  document.getElementById("uploadBtn").disabled = false;
+  const note = document.getElementById("uploadNote");
+  note.innerText = "✅ Sasa unaweza ku-upload screenshot ya ushindi";
+  note.classList.add("ready");
+}
+
+/* === PREVIEW YA PICHA KABLA YA KU-UPLOAD === */
+document.getElementById("screenshotFile").addEventListener("change", function(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = document.getElementById("previewImg");
+    img.src = ev.target.result;
+    img.style.display = "block";
+  };
+  reader.readAsDataURL(file);
+});
+
+/* === UPLOAD SCREENSHOT KWENYE BUCKET 'quit_match' NA SAVE URL KWENYE COLUMN === */
+async function uploadScreenshot(){
+  if (!uploadUnlocked) {
+    alert("Bado ni mapema! Subiri dakika 10 za mwanzo za mechi zipite.");
+    return;
+  }
+
+  if (!matchInfo.rowId) {
+    alert("Taarifa za match hazijapatikana bado. Jaribu tena baadaye.");
+    return;
+  }
+
+  const teamName = document.getElementById("teamNameInput").value.trim();
+  if (!teamName) {
+    alert("Tafadhali weka jina la timu unayocheza nayo kabla ya ku-upload!");
+    return;
+  }
+
+  const fileInput = document.getElementById("screenshotFile");
+  const file = fileInput.files[0];
+
+  if (!file) {
+    alert("Tafadhali chagua picha ya screenshot kwanza!");
+    return;
+  }
+
+  const statusMsg = document.getElementById("statusMsg");
+  const uploadBtn = document.getElementById("uploadBtn");
+
+  uploadBtn.disabled = true;
+  statusMsg.innerText = "Inapakia screenshot...";
+
+  try {
+    // Jina la kipekee la faili: rowId + timestamp
+    const fileExt = file.name.split('.').pop();
+    const filePath = `${matchInfo.rowId}_${Date.now()}.${fileExt}`;
+
+    // Pakia faili kwenye bucket ya 'quit_match'
+    let { error: uploadError } = await supabaseClient
+      .storage
+      .from('quit_match')
+      .upload(filePath, file, { upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    // Pata public URL ya faili iliyopakiwa
+    const { data: publicUrlData } = supabaseClient
+      .storage
+      .from('quit_match')
+      .getPublicUrl(filePath);
+
+    const publicUrl = publicUrlData.publicUrl;
+
+    // Save URL kwenye column ya screenshot_url ndani ya row husika
+    let { error: updateError } = await supabaseClient
+      .from('Tournaments_matches')
+      .update({ screenshot_url: publicUrl })
+      .eq('id', matchInfo.rowId);
+
+    if (updateError) throw updateError;
+
+    statusMsg.innerText = "✅ Screenshot imetumwa! Inachanganua matokeo...";
+    uploadBtn.innerText = "Imetumwa ✔️";
+
+    // Ita Edge Function kuchanganua screenshot na kutambua mshindi
+    try {
+      const { data: fnData, error: fnError } = await supabaseClient.functions.invoke('analyze-match-result', {
+        body: { rowId: matchInfo.rowId }
+      });
+
+      if (fnError) throw fnError;
+
+      if (fnData?.status === 'waiting_for_opponent') {
+        statusMsg.innerText = "✅ Screenshot imepokelewa. Inasubiri screenshot ya opponent...";
+      } else if (fnData?.status === 'completed') {
+        statusMsg.innerText = (fnData.winner === currentUser)
+          ? "🏆 Umeshinda mechi!"
+          : "❌ Umepoteza mechi.";
+      } else if (fnData?.status === 'disputed') {
+        statusMsg.innerText = "⚠️ Matokeo hayakuweza kuthibitishwa kiotomatiki. Yatakaguliwa na admin.";
+      }
+    } catch (fnErr) {
+      console.error("Imefeli kuchanganua matokeo:", fnErr);
+      statusMsg.innerText = "✅ Screenshot imetumwa. (Uchanganuzi wa mshindi utafanyika hivi karibuni)";
+    }
+
+  } catch (error) {
+    console.error("Imefeli ku-upload screenshot:", error);
+    statusMsg.innerText = "❌ Imeshindikana ku-upload. Jaribu tena.";
+    uploadBtn.disabled = false;
+  }
+}
+
+// Anzisha kila kitu
+window.onload = async () => {
+  const found = await findCurrentMatch();
+  if (!found) return;
+  await loadAvatars();
+  await loadRoomCodes();
+  await markMatchInProgress();
+  startReadyCountdown();
+
+  // Endelea kupakua room codes kila sekunde 5, ili opponent akitum
+  // tu, uone room code yake bila ku-refresh ukurasa
+  setInterval(loadRoomCodes, 5000);
+};
+</script>
+
+</body>
+</html>

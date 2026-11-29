@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PUBG Survival HUD</title>
+<style>
+  :root{
+    --maroon: #4a0e2e;
+    --maroon-deep: #1a0510;
+    --gold: #ffb03a;
+    --neon-cyan: #00fff2;
+    --neon-orange: #ff7b00;
+    --neon-red: #ff3b3b;
+    --neon-purple: #b026ff;
+    --glass: rgba(255,255,255,0.05);
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255,123,0,0.18), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(176,38,255,0.2), transparent 40%),
+      linear-gradient(160deg, var(--maroon-deep), var(--maroon) 55%, #120106);
+    font-family:'Segoe UI', Arial, sans-serif;
+    color:#fff;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+    position:relative;
+    padding-bottom:30px;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,176,58,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,176,58,0.06) 1px, transparent 1px);
+    background-size:40px 40px;
+    animation: gridMove 14s linear infinite;
+    z-index:0; pointer-events:none;
+  }
+  @keyframes gridMove{ from{background-position:0 0,0 0;} to{background-position:0 400px,400px 0;} }
+
+  .scanline{
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 3px, transparent 5px);
+    z-index:1; pointer-events:none;
+  }
+
+  .container{
+    position:relative; z-index:2;
+    width:100%; max-width:520px;
+    padding:16px;
+  }
+
+  /* Top status bar */
+  .top-bar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background: var(--glass);
+    border:1px solid rgba(255,176,58,0.3);
+    border-radius:14px;
+    padding:10px 16px;
+    margin-bottom:14px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 0 15px rgba(255,123,0,0.15);
+  }
+  .alive-count{ text-align:center; }
+  .alive-number{
+    font-size:1.3rem;
+    font-weight:900;
+    color:#fff;
+    text-shadow:0 0 10px var(--neon-orange);
+  }
+  .alive-label{ font-size:0.6rem; color:#c9a6ff; letter-spacing:1px; text-transform:uppercase; }
+
+  .zone-timer{ text-align:center; }
+  .zone-number{
+    font-size:1.3rem;
+    font-weight:900;
+    color: var(--neon-red);
+    text-shadow:0 0 10px var(--neon-red);
+  }
+  .zone-label{ font-size:0.6rem; color:#c9a6ff; letter-spacing:1px; text-transform:uppercase; }
+
+  .rank-badge{ text-align:center; }
+  .rank-number{
+    font-size:1.3rem;
+    font-weight:900;
+    color: var(--gold);
+    text-shadow:0 0 10px var(--gold);
+  }
+  .rank-label{ font-size:0.6rem; color:#c9a6ff; letter-spacing:1px; text-transform:uppercase; }
+
+  /* Minimap */
+  .minimap-wrap{
+    position:relative;
+    width:100%;
+    aspect-ratio: 1 / 1;
+    max-height:260px;
+    border-radius:18px;
+    overflow:hidden;
+    border:1px solid rgba(0,255,242,0.3);
+    box-shadow: 0 0 25px rgba(0,255,242,0.15);
+    background:
+      radial-gradient(circle at center, rgba(0,255,242,0.05), transparent 70%),
+      linear-gradient(135deg, #0c1b1a, #1a0a12);
+    margin-bottom:16px;
+  }
+  .minimap-grid{
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size:26px 26px;
+  }
+  .zone-safe{
+    position:absolute;
+    top:20%; left:20%;
+    width:60%; height:60%;
+    border:2px solid var(--neon-cyan);
+    border-radius:50%;
+    box-shadow: 0 0 20px rgba(0,255,242,0.5), inset 0 0 30px rgba(0,255,242,0.15);
+  }
+  .zone-blue{
+    position:absolute;
+    top:32%; left:32%;
+    width:36%; height:36%;
+    border:2px dashed var(--neon-cyan);
+    border-radius:50%;
+    animation: pulseZone 2.5s ease-in-out infinite;
+  }
+  @keyframes pulseZone{
+    0%,100%{ opacity:0.5; }
+    50%{ opacity:1; }
+  }
+  .player-dot{
+    position:absolute;
+    top:45%; left:47%;
+    width:12px; height:12px;
+    background: var(--neon-orange);
+    border-radius:50%;
+    box-shadow:0 0 10px var(--neon-orange);
+    border:2px solid #fff;
+  }
+  .minimap-label{
+    position:absolute;
+    bottom:8px; left:10px;
+    font-size:0.65rem;
+    color: var(--neon-cyan);
+    letter-spacing:1px;
+    text-shadow:0 0 6px var(--neon-cyan);
+  }
+
+  /* Stats bars */
+  .stats-box{
+    background: var(--glass);
+    border:1px solid rgba(255,255,255,0.12);
+    border-radius:16px;
+    padding:14px 16px;
+    margin-bottom:14px;
+    backdrop-filter: blur(6px);
+  }
+
+  .stat-row{ margin-bottom:12px; }
+  .stat-row:last-child{ margin-bottom:0; }
+
+  .stat-top{
+    display:flex;
+    justify-content:space-between;
+    font-size:0.68rem;
+    color:#ddd;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    margin-bottom:5px;
+  }
+
+  .bar-bg{
+    width:100%; height:12px;
+    background:rgba(255,255,255,0.08);
+    border-radius:8px;
+    overflow:hidden;
+    position:relative;
+  }
+  .bar-fill{
+    height:100%;
+    border-radius:8px;
+    transition: width 0.4s ease;
+  }
+  .bar-fill.health{ background: linear-gradient(90deg, #ff3b3b, #ff8a3b); box-shadow:0 0 10px rgba(255,59,59,0.6); }
+  .bar-fill.boost{ background: linear-gradient(90deg, var(--gold), #fff176); box-shadow:0 0 10px rgba(255,176,58,0.6); }
+  .bar-fill.level{ background: linear-gradient(90deg, var(--neon-cyan), var(--neon-purple)); box-shadow:0 0 10px rgba(0,255,242,0.5); }
+
+  /* Kill feed */
+  .kill-feed-label{
+    font-size:0.7rem;
+    letter-spacing:2px;
+    color:#c9a6ff;
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .kill-feed{
+    background: var(--glass);
+    border:1px solid rgba(255,255,255,0.1);
+    border-radius:14px;
+    padding:10px 14px;
+    margin-bottom:16px;
+    max-height:130px;
+    overflow-y:auto;
+  }
+  .kill-entry{
+    font-size:0.78rem;
+    padding:6px 0;
+    border-bottom:1px solid rgba(255,255,255,0.06);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .kill-entry:last-child{ border-bottom:none; }
+  .kill-icon{ font-size:0.9rem; }
+  .kill-you{ color: var(--neon-orange); font-weight:700; }
+  .kill-enemy{ color:#ff5d5d; }
+  .kill-weapon{ color: var(--neon-cyan); }
+
+  /* Inventory hotbar */
+  .inventory-label{
+    font-size:0.7rem;
+    letter-spacing:2px;
+    color:#c9a6ff;
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .inventory-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .inv-slot{
+    flex:1;
+    aspect-ratio:1/1;
+    background: var(--glass);
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:1.3rem;
+    position:relative;
+  }
+  .inv-slot.active{
+    border-color: var(--neon-orange);
+    box-shadow:0 0 12px rgba(255,123,0,0.5);
+  }
+  .inv-count{
+    position:absolute;
+    bottom:2px; right:5px;
+    font-size:0.6rem;
+    color:#fff;
+    font-weight:700;
+  }
+
+  /* Danger overlay for low health */
+  .danger-pulse{
+    position:fixed; inset:0;
+    box-shadow: inset 0 0 120px rgba(255,0,0,0.5);
+    opacity:0;
+    pointer-events:none;
+    animation: none;
+    z-index:5;
+  }
+  @keyframes dangerBlink{
+    0%,100%{ opacity:0; }
+    50%{ opacity:1; }
+  }
+  .danger-pulse.active{ animation: dangerBlink 1.2s ease-in-out infinite; }
+
+  /* Buttons */
+  .btn-row{ display:flex; gap:12px; }
+  .btn{
+    flex:1;
+    padding:13px 10px;
+    border:none;
+    border-radius:12px;
+    font-weight:800;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    font-size:0.8rem;
+    cursor:pointer;
+    transition:0.25s;
+  }
+  .btn-heal{
+    background: linear-gradient(135deg, #7dffb0, var(--neon-cyan));
+    color:#0a0014;
+    box-shadow:0 0 18px rgba(0,255,242,0.4);
+  }
+  .btn-heal:hover{ transform:translateY(-2px); }
+  .btn-danger{
+    background: transparent;
+    color: var(--neon-red);
+    border:1px solid var(--neon-red);
+  }
+  .btn-danger:hover{
+    background: rgba(255,59,59,0.12);
+    box-shadow:0 0 15px rgba(255,59,59,0.4);
+  }
+
+  /* Chicken dinner overlay */
+  .win-overlay{
+    display:none;
+    position:fixed; inset:0;
+    background: rgba(10,0,10,0.92);
+    z-index:10;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    text-align:center;
+    padding:20px;
+  }
+  .win-title{
+    font-size:1.8rem;
+    font-weight:900;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color: var(--gold);
+    text-shadow: 0 0 15px var(--gold), 0 0 40px var(--neon-orange);
+    margin-bottom:10px;
+  }
+  .win-sub{ font-size:0.9rem; color:#c9a6ff; margin-bottom:26px; }
+  .win-stats{
+    display:flex; gap:20px; margin-bottom:30px;
+  }
+  .win-stat-num{ font-size:1.4rem; font-weight:900; color:#fff; }
+  .win-stat-label{ font-size:0.65rem; color:#c9a6ff; text-transform:uppercase; }
+  .btn-close-win{
+    padding:13px 30px;
+    border:none;
+    border-radius:12px;
+    background: linear-gradient(135deg, var(--neon-orange), var(--gold));
+    color:#1a0510;
+    font-weight:800;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+
+  .footer-note{
+    text-align:center;
+    margin-top:6px;
+    font-size:0.6rem;
+    color:rgba(255,255,255,0.35);
+    letter-spacing:1px;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+<div class="danger-pulse" id="dangerPulse"></div>
+
+<div class="container">
+
+  <div class="top-bar">
+    <div class="alive-count">
+      <div class="alive-number" id="aliveNumber">37</div>
+      <div class="alive-label">Alive</div>
+    </div>
+    <div class="zone-timer">
+      <div class="zone-number" id="zoneNumber">02:14</div>
+      <div class="zone-label">Zone Closing</div>
+    </div>
+    <div class="rank-badge">
+      <div class="rank-number" id="rankNumber">#12</div>
+      <div class="rank-label">Placement</div>
+    </div>
+  </div>
+
+  <div class="minimap-wrap">
+    <div class="minimap-grid"></div>
+    <div class="zone-safe"></div>
+    <div class="zone-blue"></div>
+    <div class="player-dot"></div>
+    <div class="minimap-label">SOSNOVKA MILITARY BASE</div>
+  </div>
+
+  <div class="stats-box">
+    <div class="stat-row">
+      <div class="stat-top"><span>Health</span><span id="healthVal">78 / 100</span></div>
+      <div class="bar-bg"><div class="bar-fill health" id="healthBar" style="width:78%"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-top"><span>Boost</span><span id="boostVal">45 / 100</span></div>
+      <div class="bar-bg"><div class="bar-fill boost" id="boostBar" style="width:45%"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-top"><span>Level 3 Gear Progress</span><span id="levelVal">60%</span></div>
+      <div class="bar-bg"><div class="bar-fill level" id="levelBar" style="width:60%"></div></div>
+    </div>
+  </div>
+
+  <div class="kill-feed-label">Kill Feed</div>
+  <div class="kill-feed" id="killFeed">
+    <div class="kill-entry"><span class="kill-icon">💀</span><span class="kill-you">You</span>&nbsp;eliminated&nbsp;<span class="kill-enemy">Raider_99</span>&nbsp;with&nbsp;<span class="kill-weapon">M416</span></div>
+    <div class="kill-entry"><span class="kill-icon">🎯</span><span class="kill-enemy">GhostSniper</span>&nbsp;eliminated&nbsp;<span class="kill-enemy">NoobMaster</span>&nbsp;with&nbsp;<span class="kill-weapon">Kar98k</span></div>
+    <div class="kill-entry"><span class="kill-icon">🚗</span><span class="kill-enemy">FastLane</span>&nbsp;was&nbsp;knocked&nbsp;by&nbsp;the&nbsp;blue&nbsp;zone</div>
+  </div>
+
+  <div class="inventory-label">Inventory</div>
+  <div class="inventory-row">
+    <div class="inv-slot active">🔫<div class="inv-count">1</div></div>
+    <div class="inv-slot">🎯<div class="inv-count">1</div></div>
+    <div class="inv-slot">💊<div class="inv-count">3</div></div>
+    <div class="inv-slot">🩹<div class="inv-count">5</div></div>
+    <div class="inv-slot">💣<div class="inv-count">2</div></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-heal" id="healBtn">Use Med Kit</button>
+    <button class="btn btn-danger" id="simulateBtn">Simulate Zone Damage</button>
+  </div>
+
+  <div class="footer-note">DUSK ARENA • PUBG MOBILE SURVIVAL HUD SIMULATION</div>
+
+</div>
+
+<div class="win-overlay" id="winOverlay">
+  <div class="win-title">Winner Winner Chicken Dinner</div>
+  <div class="win-sub">You survived until the end</div>
+  <div class="win-stats">
+    <div>
+      <div class="win-stat-num" id="finalKills">5</div>
+      <div class="win-stat-label">Kills</div>
+    </div>
+    <div>
+      <div class="win-stat-num" id="finalDamage">612</div>
+      <div class="win-stat-label">Damage</div>
+    </div>
+    <div>
+      <div class="win-stat-num">#1</div>
+      <div class="win-stat-label">Placement</div>
+    </div>
+  </div>
+  <button class="btn-close-win" id="closeWinBtn">Continue</button>
+</div>
+
+<script>
+  let health = 78;
+  let boost = 45;
+  let alive = 37;
+
+  const healthBar = document.getElementById('healthBar');
+  const healthVal = document.getElementById('healthVal');
+  const boostBar = document.getElementById('boostBar');
+  const boostVal = document.getElementById('boostVal');
+  const aliveNumber = document.getElementById('aliveNumber');
+  const dangerPulse = document.getElementById('dangerPulse');
+  const killFeed = document.getElementById('killFeed');
+  const winOverlay = document.getElementById('winOverlay');
+
+  function updateHealth(val){
+    health = Math.max(0, Math.min(100, val));
+    healthBar.style.width = health + '%';
+    healthVal.textContent = health + ' / 100';
+
+    if(health <= 25){
+      dangerPulse.classList.add('active');
+    } else {
+      dangerPulse.classList.remove('active');
+    }
+
+    if(health <= 0){
+      addKillEntry('💀', 'You', 'were eliminated by the blue zone', true);
+      setTimeout(()=> showWin(false), 1200);
+    }
+  }
+
+  function updateBoost(val){
+    boost = Math.max(0, Math.min(100, val));
+    boostBar.style.width = boost + '%';
+    boostVal.textContent = boost + ' / 100';
+  }
+
+  function addKillEntry(icon, subject, text, isYou){
+    const div = document.createElement('div');
+    div.className = 'kill-entry';
+    div.innerHTML = `<span class="kill-icon">${icon}</span><span class="${isYou ? 'kill-you' : 'kill-enemy'}">${subject}</span>&nbsp;${text}`;
+    killFeed.prepend(div);
+  }
+
+  document.getElementById('healBtn').addEventListener('click', function(){
+    if(boost < 5){
+      addKillEntry('⚠️', 'System', 'not enough boost to use med kit', true);
+      return;
+    }
+    updateHealth(health + 25);
+    updateBoost(boost - 5);
+    addKillEntry('🩹', 'You', 'used a Med Kit and recovered health', true);
+  });
+
+  document.getElementById('simulateBtn').addEventListener('click', function(){
+    updateHealth(health - 20);
+    alive = Math.max(1, alive - 3);
+    aliveNumber.textContent = alive;
+    addKillEntry('☠️', 'Blue Zone', 'is dealing damage — move to safe zone!', false);
+
+    if(alive <= 5 && health > 0){
+      // trigger win scenario for demo when few players remain
+    }
+  });
+
+  function showWin(isChicken){
+    winOverlay.style.display = 'flex';
+  }
+
+  document.getElementById('closeWinBtn').addEventListener('click', function(){
+    winOverlay.style.display = 'none';
+    updateHealth(100);
+    updateBoost(100);
+  });
+</script>
+
+</body>
+</html>

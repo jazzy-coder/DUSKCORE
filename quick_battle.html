@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <title>DUSKCORE - Quick Match</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Supabase Library SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+    <style>
+        :root {
+            --primary: #a020f0;
+            --primary-glow: rgba(160, 32, 240, 0.4);
+            --bg-dark: #000000;
+            --panel-bg: #111116;
+            --text-gray: #bbbbbb;
+            --neon-green: #00ffcc;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-dark);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at center, #0e0214 0%, #000000 100%);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary);
+            margin: 0;
+            padding: 20px 0 10px;
+            font-size: 20px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        /* NAVIGATION BAR */
+        .nav {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 10px 15px 20px;
+            flex-wrap: wrap;
+        }
+
+        .nav button {
+            padding: 10px 16px;
+            border: none;
+            background: #09090d;
+            color: var(--text-gray);
+            border: 1px solid #22222b;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: 0.3s ease;
+        }
+
+        .nav button.active-btn {
+            background: rgba(160, 32, 240, 0.25);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 0 12px var(--primary-glow);
+        }
+
+        .nav button:hover:not(.active-btn) {
+            border-color: var(--primary);
+            color: white;
+        }
+
+        /* MAIN CONTAINER CARD */
+        .card {
+            width: 90%;
+            max-width: 420px;
+            margin: 0 auto 30px;
+            padding: 24px;
+            border-radius: 16px;
+            background: var(--panel-bg);
+            border: 1px solid #1f1f27;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            box-sizing: border-box;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 16px;
+            letter-spacing: 1px;
+            color: #fff;
+            border-left: 4px solid var(--primary);
+            padding-left: 10px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px 16px;
+            margin: 10px 0 16px;
+            border: 1px solid #25252e;
+            border-radius: 10px;
+            background: #050507;
+            color: white;
+            box-sizing: border-box;
+            outline: none;
+            font-size: 14px;
+            transition: 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(160, 32, 240, 0.2);
+        }
+
+        .btn {
+            padding: 14px;
+            width: 100%;
+            border: none;
+            border-radius: 25px;
+            background: var(--primary);
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: 0.2s ease;
+            box-shadow: 0 4px 15px rgba(160, 32, 240, 0.4);
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .section { display: none; }
+        .active-section { display: block; }
+
+        /* MATCH PLAYERS CONTAINER */
+        .player {
+            background: #08080c;
+            padding: 12px 16px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #1a1a24;
+            border-left: 4px solid var(--primary);
+            text-align: left;
+            font-size: 14px;
+        }
+
+        /* BATTLE LOGS */
+        #logs {
+            max-height: 350px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        #logs::-webkit-scrollbar { width: 4px; }
+        #logs::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
+
+        .log-item {
+            background: #09090d;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 10px;
+            font-size: 13px;
+            border: 1px solid #171722;
+            text-align: left;
+        }
+
+        /* WALLET DISPLAY */
+        .wallet-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #07070a;
+            padding: 14px 20px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border: 1px solid #14141a;
+        }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+<h2>⚔️ DUSKCORE QUICK MATCH</h2>
+
+<div class="nav">
+    <button id="btn-unknown" class="active-btn" onclick="switchTab('unknown')">Unknown</button>
+    <button id="btn-known" onclick="switchTab('known')">Known</button>
+    <button id="btn-history" onclick="switchTab('history')">My Battles</button>
+    <button id="btn-wallet" onclick="switchTab('wallet')">Wallet</button>
+</div>
+
+<!-- UNKNOWN SECTION -->
+<div id="unknown" class="section active-section">
+    <div class="card">
+        <h3>Unknown Battle Arena</h3>
+        <label style="font-size: 12px; color: var(--text-gray);">Gamertag Identity</label>
+        <input id="uname" placeholder="PUBG Mobile Username">
+        <button class="btn" onclick="searchMatch()">SEARCH OPPONENT</button>
+
+        <div id="matchPlayers" style="margin-top: 15px;"></div>
+    </div>
+</div>
+
+<!-- KNOWN SECTION -->
+<div id="known" class="section">
+    <div class="card">
+        <h3>Create Private Battle</h3>
+        <label style="font-size: 12px; color: var(--text-gray);">Custom Room Link / Host Code</label>
+        <input id="hostCode" placeholder="Enter Custom Room Host Code">
+        
+        <label style="font-size: 12px; color: var(--text-gray);">Select Battle Token Asset</label>
+        <select id="coinType">
+            <option value="red">Red Coin 🔴</option>
+            <option value="blue">Blue Coin 🔵</option>
+            <option value="super">Super Coin 🟣</option>
+        </select>
+        <button class="btn" onclick="createBattle()">CREATE LOBBY</button>
+    </div>
+</div>
+
+<!-- HISTORY SECTION -->
+<div id="history" class="section">
+    <div class="card">
+        <h3>Battle Arena Records</h3>
+        <div id="logs"><p style="color:#555; text-align:center; font-size:13px;">Loading system logs...</p></div>
+    </div>
+</div>
+
+<!-- WALLET SECTION -->
+<div id="wallet" class="section">
+    <div class="card">
+        <h3>Financial Node Inventory</h3>
+        
+        <div class="wallet-row">
+            <span>🔴 Red Tokens</span>
+            <span id="w-red" style="font-weight:bold; color:#ff4444; font-family: monospace;">0</span>
+        </div>
+        <div class="wallet-row">
+            <span>🔵 Blue Tokens</span>
+            <span id="w-blue" style="font-weight:bold; color:#4444ff; font-family: monospace;">0</span>
+        </div>
+        <div class="wallet-row">
+            <span>🟣 Super Tokens</span>
+            <span id="w-purple" style="font-weight:bold; color:#cc44ff; font-family: monospace;">0</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    const supabaseUrl = DUSK_CONFIG.url;
+    const supabaseAnonKey = DUSK_CONFIG.anonKey;
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+    // Utambulisho unaotoka moja kwa moja kwenye auth (username = auth user email)
+    let currentUsername = null;
+    let authUser = null;
+    let myMatchId = null;     // id ya row yangu kwenye pubgq
+    let pollInterval = null;
+
+    window.onload = async () => {
+        const { data: { user }, error } = await supabaseClient.auth.getUser();
+
+        if (error || !user) {
+            alert("Tafadhali login kwanza kabla ya kucheza.");
+        } else {
+            authUser = user;
+            currentUsername = user.email;
+            document.getElementById('uname').value = currentUsername;
+            document.getElementById('uname').disabled = true;
+        }
+
+        fetchWalletBalances();
+        fetchBattleLogs();
+
+        // Mfumo wa kusikiliza pambano jipya linaloingizwa ili liji-update lenyewe live bila refresh
+        supabaseClient
+            .channel('quickmatch-logs-live')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_chat' }, (payload) => {
+                if (payload.new && payload.new.category === 'PUBG Mobile') {
+                    fetchBattleLogs();
+                }
+            })
+            .subscribe();
+    };
+
+    function switchTab(sectionId) {
+        document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active-section'));
+        document.querySelectorAll('.nav button').forEach(btn => btn.classList.remove('active-btn'));
+        
+        document.getElementById(sectionId).classList.add('active-section');
+        document.getElementById('btn-' + sectionId).classList.add('active-btn');
+        
+        if(sectionId === 'wallet') fetchWalletBalances();
+        if(sectionId === 'history') fetchBattleLogs();
+    }
+
+    async function fetchWalletBalances() {
+        try {
+            let { data, error } = await supabaseClient
+                .from('user_profile')
+                .select('red_coins, blue_coins, super_coins')
+                .eq('username', currentUsername)
+                .maybeSingle();
+
+            if (data) {
+                document.getElementById('w-red').innerText = data.red_coins || 0;
+                document.getElementById('w-blue').innerText = data.blue_coins || 0;
+                document.getElementById('w-purple').innerText = data.super_coins || 0;
+            }
+        } catch(e) {
+            console.log("Error loading wallet profile parameters.");
+        }
+    }
+
+    async function searchMatch() {
+        if (!authUser) { alert("Tafadhali login kwanza!"); return; }
+
+        let container = document.getElementById('matchPlayers');
+        container.innerHTML = `<div class='player' style='text-align:center; border-left-color:var(--neon-green);'>🔍 Inasajili kwenye grid... Tafadhali subiri.</div>`;
+
+        try {
+            // 1. Jisajili mwenyewe kwenye pubgq kama 'pending'
+            const { data: myRow, error: insertError } = await supabaseClient
+                .from('pubgq')
+                .insert([{
+                    username: currentUsername,
+                    p_name: 'pending',
+                    room_id: 'pending',
+                    password: 'pending',
+                    team: 'pending',
+                    status: 'pending',
+                    results: 'pending'
+                }])
+                .select()
+                .single();
+
+            if (insertError) throw insertError;
+            myMatchId = myRow.id;
+
+            container.innerHTML = `<div class='player' style='text-align:center; border-left-color:var(--neon-green);'>🔍 Tunatafuta wapinzani watatu... (0/3)</div>`;
+
+            pollForOpponents(myRow);
+
+        } catch (err) {
+            console.error(err);
+            container.innerHTML = `<div class='player' style='text-align:center; border-left-color:#ff3333;'>Hitilafu wakati wa kujiunga. Jaribu tena.</div>`;
+        }
+    }
+
+    // Inatafuta wachezaji wengine 3 wenye status 'pending' kila baada ya sekunde 2
+    async function pollForOpponents(myRow) {
+        const container = document.getElementById('matchPlayers');
+        let attempts = 0;
+        const maxAttempts = 30; // ~sekunde 60
+
+        clearInterval(pollInterval);
+        pollInterval = setInterval(async () => {
+            attempts++;
+
+            const { data: others, error } = await supabaseClient
+                .from('pubgq')
+                .select('*')
+                .eq('status', 'pending')
+                .neq('id', myRow.id)
+                .order('id', { ascending: true })
+                .limit(3);
+
+            if (error) { console.error(error); return; }
+
+            container.innerHTML = `<div class='player' style='text-align:center; border-left-color:var(--neon-green);'>🔍 Tunatafuta wapinzani watatu... (${others.length}/3)</div>`;
+
+            if (others.length >= 3) {
+                clearInterval(pollInterval);
+                await lockMatch(myRow, others.slice(0, 3));
+            } else if (attempts >= maxAttempts) {
+                clearInterval(pollInterval);
+                container.innerHTML = `<div class='player' style='text-align:center; border-left-color:#ff3333;'>Hakuna wapinzani wa kutosha waliopatikana. Jaribu tena baadaye.</div>`;
+            }
+        }, 2000);
+    }
+
+    // Inaunganisha wachezaji 4 (mimi + team mate + wapinzani 2) na ku-update pubgq
+    async function lockMatch(myRow, others) {
+        const teammate = others[0];
+        const opponents = [others[1], others[2]];
+
+        try {
+            await supabaseClient.from('pubgq').update({
+                team: teammate.username,
+                status: `connected to ${opponents[0].username}, ${opponents[1].username}`
+            }).eq('id', myRow.id);
+
+            await supabaseClient.from('pubgq').update({
+                team: myRow.username,
+                status: `connected to ${opponents[0].username}, ${opponents[1].username}`
+            }).eq('id', teammate.id);
+
+            await supabaseClient.from('pubgq').update({
+                team: opponents[1].username,
+                status: `connected to ${myRow.username}, ${teammate.username}`
+            }).eq('id', opponents[0].id);
+
+            await supabaseClient.from('pubgq').update({
+                team: opponents[0].username,
+                status: `connected to ${myRow.username}, ${teammate.username}`
+            }).eq('id', opponents[1].id);
+
+            renderMatchResult(myRow.username, teammate.username, opponents);
+
+        } catch (err) {
+            console.error(err);
+            alert("Hitilafu wakati wa kuunganisha wachezaji.");
+        }
+    }
+
+    // Inaonyesha wachezaji watatu waliopatikana, team mate akiwa ameangaziwa
+    function renderMatchResult(myName, teammateName, opponents) {
+        const container = document.getElementById('matchPlayers');
+        container.innerHTML = `
+            <div class='player' style="border-left-color:#00ffcc;"><b>🔵 Wewe:</b> ${myName}</div>
+            <div class='player' style="border-left-color:#00ffcc;"><b>🤝 Team Mate:</b> ${teammateName}</div>
+            <div class='player' style="border-left-color:#ff3366;"><b>🔴 Opponent:</b> ${opponents[0].username}</div>
+            <div class='player' style="border-left-color:#ff3366;"><b>🔴 Opponent:</b> ${opponents[1].username}</div>
+            <button class="btn" style="margin-top:10px; background:#00ffcc; color:black; box-shadow:0 4px 12px rgba(0,255,204,0.3);" onclick="showPNameForm()">INITIALIZE COMBAT</button>
+        `;
+    }
+
+    // Baada ya "Initialize Combat" - onyesha sehemu ya kuandika p_name
+    function showPNameForm() {
+        const container = document.getElementById('matchPlayers');
+        container.innerHTML += `
+            <div style="margin-top:15px;">
+                <label style="font-size: 12px; color: var(--text-gray);">Weka Player Name (In-Game)</label>
+                <input id="pNameInput" placeholder="Andika P_Name yako">
+                <button class="btn" onclick="continueToPvp()">CONTINUE</button>
+            </div>
+        `;
+    }
+
+    // Continue - hifadhi p_name kwenye pubgq kisha peleka mtumiaji pvp2.html
+    async function continueToPvp() {
+        const pName = document.getElementById('pNameInput').value.trim();
+        if (!pName) { alert("Tafadhali andika P_Name kwanza!"); return; }
+
+        try {
+            const { error } = await supabaseClient
+                .from('pubgq')
+                .update({ p_name: pName })
+                .eq('id', myMatchId);
+
+            if (error) throw error;
+
+            window.location.href = `pvp2.html?match_id=${myMatchId}`;
+
+        } catch (err) {
+            console.error(err);
+            alert("Imeshindikana kuhifadhi P_Name. Jaribu tena.");
+        }
+    }
+
+    async function createBattle() {
+        let code = document.getElementById('hostCode').value.trim();
+        let coin = document.getElementById('coinType').value;
+        if(!code) { alert("Tafadhali jaza Host Code!"); return; }
+        
+        const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        try {
+            const { error } = await supabaseClient
+                .from('community_chat')
+                .insert([{
+                    category: 'PUBG Mobile',
+                    user_name: currentUsername,
+                    text: `📢 LOBBY HUB: Host Code [ ${code} ] | Stake allocation: ${coin.toUpperCase()} TOKEN. Ready for challenge.`,
+                    msg_time: timeString
+                }]);
+
+            if (error) throw error;
+            alert(`Lobby [${code}] ipo tayari! Imetumwa pia kwenye PUBG Mobile Community Room.`);
+            switchTab('history');
+        } catch (err) {
+            alert("Mfumo umeshindwa kusajili lobby. Angalia intaneti.");
+        }
+    }
+
+    async function fetchBattleLogs() {
+        const logsContainer = document.getElementById('logs');
+        try {
+            let { data: logs, error } = await supabaseClient
+                .from('community_chat')
+                .select('*')
+                .eq('category', 'PUBG Mobile')
+                .order('id', { ascending: false })
+                .limit(12);
+
+            if (error) throw error;
+
+            if(!logs || logs.length === 0) {
+                logsContainer.innerHTML = `<p style="color:#555; text-align:center; padding-top:20px;">No battle events found in this perimeter.</p>`;
+                return;
+            }
+
+            logsContainer.innerHTML = "";
+            logs.forEach(log => {
+                let div = document.createElement('div');
+                div.className = 'log-item';
+                
+                // Rangi tofauti kwa matangazo rasmi ya mfumo wetu
+                let nameColor = log.user_name.includes("SYSTEM") ? "#00ffcc" : "#a020f0";
+                
+                div.innerHTML = `
+                    <div style="display:flex; justify-content:between; align-items:center; width:100%">
+                        <span style="color:${nameColor}; font-weight:bold; font-size:12px;">${log.user_name}</span>
+                    </div>
+                    <div style="margin-top:6px; color:#e2e2e9; line-height:1.4;">${log.text}</div>
+                    <small style="opacity:0.3; display:block; text-align:right; font-size:9px; margin-top:4px; font-family:monospace;">${log.msg_time || 'ACTIVE'}</small>
+                `;
+                logsContainer.appendChild(div);
+            });
+
+        } catch(err) {
+            logsContainer.innerHTML = `<p style="color:#ff3333; text-align:center; font-size:12px;">Error connecting to terminal logs.</p>`;
+        }
+    }
+</script>
+
+</body>
+</html>

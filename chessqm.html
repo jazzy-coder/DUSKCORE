@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>DUSKCORE - Chess Match</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="duskcore logo.jpg">
+
+  <!-- Supabase Integration SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+  <style>
+    body {
+      background: #1b1b1b;
+      color: #e0e0e0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px 10px;
+    }
+
+    h2 {
+      color: #7fa650;
+      margin-top: 20px;
+      text-shadow: 0 0 8px rgba(127, 166, 80, 0.4);
+    }
+
+    .box {
+      width: 100%;
+      max-width: 380px;
+      margin: 20px auto;
+      padding: 20px;
+      border-radius: 10px;
+      background: #262626;
+      border: 1px solid #333;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 5px;
+      border: 1px solid #444;
+      background: #1b1b1b;
+      color: white;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    input:focus, select:focus {
+      border-color: #7fa650;
+    }
+
+    button {
+      padding: 12px;
+      margin-top: 10px;
+      background: #7fa650;
+      border: none;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+      width: 100%;
+      font-weight: bold;
+      font-size: 15px;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #6b8f45;
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      background: #444;
+      cursor: not-allowed;
+    }
+
+    .opponent-box {
+      margin-top: 15px;
+      padding: 15px;
+      border: 1px solid #7fa650;
+      border-radius: 8px;
+      display: none;
+      background: #1f1f1f;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .coins {
+      font-weight: bold;
+      margin-bottom: 20px;
+      color: #ccc;
+      background: rgba(127, 166, 80, 0.1);
+      padding: 10px;
+      border-radius: 6px;
+    }
+
+    .dashboard {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 12px 18px;
+      background: #7fa650;
+      color: white;
+      border-radius: 30px;
+      text-decoration: none;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      transition: 0.3s;
+      z-index: 1000;
+    }
+
+    .dashboard:hover {
+      background: #6b8f45;
+      transform: scale(1.05);
+    }
+  </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+
+<body>
+
+<h2>♟️ QUICK CHESS MATCH</h2>
+
+<div class="box">
+
+  <!-- WALLET LIVE BALANCES -->
+  <p class="coins">
+    🔴 Red: <span id="red">...</span> |
+    🔵 Blue: <span id="blue">...</span> |
+    🟣 Super: <span id="purple">...</span>
+  </p>
+
+  <!-- ROOM CODE -->
+  <input type="text" id="roomCode" placeholder="Enter Match Code (e.g. CH-77)">
+
+  <!-- COIN SELECT -->
+  <select id="coinType">
+    <option value="red">Red Coin 🔴</option>
+    <option value="blue">Blue Coin 🔵</option>
+    <option value="super">Super Coin 🟣</option>
+  </select>
+
+  <button id="findBtn" onclick="searchOpponent()">Find Opponent</button>
+
+  <!-- OPPONENT SHOWCASE -->
+  <div class="opponent-box" id="opponentBox">
+    <h3 style="color: #7fa650; margin-top: 0;">Opponent Found</h3>
+    <p style="margin: 5px 0 15px 0;">Player ID: <span id="opponentCode" style="color: #00ffcc; font-weight: bold;"></span></p>
+
+    <button id="startBtn" onclick="acceptMatch()">Start Game</button>
+  </div>
+
+</div>
+
+<!-- DASHBOARD LINK -->
+<a class="dashboard" href="dashboard.html">Dashboard</a>
+
+<script>
+// Supabase Configuration
+const supabaseUrl = DUSK_CONFIG.url;
+const supabaseAnonKey = DUSK_CONFIG.anonKey;
+const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+const dbColumns = { red: 'red_coins', blue: 'blue_coins', super: 'super_coins' };
+let currentUser = localStorage.getItem("dusk_username");
+let selectedCoin = "red";
+let generatedOpponent = "";
+
+// Pakia salio halisi kutoka Supabase
+async function loadLiveWallet(){
+  if(!currentUser) {
+    alert("Tafadhali nenda kalogin kwanza ili kucheza mechi!");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  try {
+    let { data: profile, error } = await supabaseClient
+      .from('user_profile')
+      .select('red_coins, blue_coins, super_coins')
+      .eq('username', currentUser)
+      .single();
+      
+    if(error) throw error;
+
+    if(profile) {
+      document.getElementById("red").innerText = profile.red_coins || 0;
+      document.getElementById("blue").innerText = profile.blue_coins || 0;
+      document.getElementById("purple").innerText = profile.super_coins || 0;
+    }
+  } catch(err) {
+    console.error("Salio limeshindwa kupakia:", err.message);
+  }
+}
+
+/* SEARCH OPPONENT FLOW */
+function searchOpponent(){
+  let code = document.getElementById("roomCode").value.trim();
+  selectedCoin = document.getElementById("coinType").value;
+
+  if(code === ""){
+    alert("Enter match code!");
+    return;
+  }
+
+  // Tengeneza mpinzani wa kubahatisha kwa ajili ya mchezo wa sasa
+  generatedOpponent = "CHESS-" + Math.floor(10000 + Math.random() * 89999);
+
+  document.getElementById("opponentCode").innerText = generatedOpponent;
+  document.getElementById("opponentBox").style.display = "block";
+}
+
+/* ACCEPT MATCH & DEDUCT COIN LIVE */
+async function acceptMatch(){
+  let code = document.getElementById("roomCode").value.trim();
+  let startBtn = document.getElementById("startBtn");
+  
+  startBtn.disabled = true;
+  startBtn.innerText = "Processing Transaction...";
+
+  try {
+    // 1. Vuta salio la hivi sasa la mtumiaji kutoka Supabase
+    let { data: profile, error } = await supabaseClient
+      .from('user_profile')
+      .select('red_coins, blue_coins, super_coins')
+      .eq('username', currentUser)
+      .single();
+
+    if (error || !profile) throw new Error("Mtumiaji hajapatikana kwenye mfumo.");
+
+    let targetCol = dbColumns[selectedCoin];
+    let currentBalance = Number(profile[targetCol] || 0);
+
+    // 2. Angalia kama ana salio la kutosha
+    if(currentBalance <= 0){
+      alert(`Huna coins za kutosha za aina ya ${selectedCoin.toUpperCase()}!`);
+      startBtn.disabled = false;
+      startBtn.innerText = "Start Game";
+      return;
+    }
+
+    // 3. Punguza coin 1 kwenye database
+    let updateData = {};
+    updateData[targetCol] = currentBalance - 1;
+
+    let { error: updateErr } = await supabaseClient
+      .from('user_profile')
+      .update(updateData)
+      .eq('username', currentUser);
+
+    if(updateErr) throw updateErr;
+
+    // 4. Rekodi tukio hili live kwenye Community Chat kama Log ya mchezo
+    try {
+      await supabaseClient
+        .from('community_chat')
+        .insert([{
+            category: 'General',
+            user_name: '♟️ CHESS MATCH',
+            text: `Mchezaji [ ${currentUser} ] amezindua bodi ya Chess dhidi ya [ ${generatedOpponent} ] kwenye Match Code: [ ${code} ] kwa dau la 1 ${selectedCoin.toUpperCase()} Coin!`
+        }]);
+    } catch(e) {
+        console.log("Chat log skipped");
+    }
+
+    // Kila kitu kimekamilika kwa mafanikio
+    alert(`🎉 Game Started! 1 ${selectedCoin.toUpperCase()} coin used ♟️`);
+    
+    // Ficha kisanduku cha mpinzani na safisha form
+    document.getElementById("opponentBox").style.display = "none";
+    document.getElementById("roomCode").value = "";
+    
+    // Sasisha salio jipya kwenye kioo mara moja
+    await loadLiveWallet();
+
+  } catch(err) {
+    alert("Imeshindwa kuanza mchezo: " + err.message);
+  } finally {
+    startBtn.disabled = false;
+    startBtn.innerText = "Start Game";
+  }
+}
+
+// Inapakia akaunti punde tu ukurasa unapofunguliwa
+window.onload = loadLiveWallet;
+</script>
+
+</body>
+</html>

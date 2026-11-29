@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSKCORE - LIVE Stream & Camera</title>
+    <link rel="icon" href="duskcore logo.jpg">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background-image: url(background.png);
+            background-size: cover;
+            background-attachment: fixed;
+            background-color: #050208;
+            color: white;
+        }
+        .yt-header {
+            background: rgba(10, 4, 15, 0.95);
+            padding: 10px 20px;
+            border-bottom: 2px solid #a020f0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            backdrop-filter: blur(10px);
+        }
+        .logo-section a {
+            color: white;
+            text-decoration: none;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px #a020f0;
+        }
+        .logo-section span { color: #a020f0; }
+        .yt-search { flex: 0 1 500px; display: flex; }
+        .yt-search input {
+            width: 100%;
+            padding: 8px 15px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #a020f0;
+            border-radius: 20px 0 0 20px;
+            color: white;
+            outline: none;
+        }
+        .yt-search button {
+            padding: 8px 20px;
+            background: rgba(160, 32, 240, 0.3);
+            border: 1px solid #a020f0;
+            border-left: none;
+            color: white;
+            border-radius: 0 20px 20px 0;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .yt-search button:hover { background: #a020f0; }
+        .nav-actions a {
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+            border: 1px solid #a020f0;
+            padding: 6px 12px;
+            border-radius: 15px;
+            transition: 0.3s;
+        }
+        .nav-actions a:hover { background: #a020f0; box-shadow: 0 0 10px #a020f0; }
+        .main-container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 15px;
+            display: grid;
+            grid-template-columns: 2.5fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 900px) {
+            .main-container { grid-template-columns: 1fr; }
+        }
+        .video-player-container { width: 100%; }
+        .main-video-box {
+            width: 100%;
+            background: #000;
+            aspect-ratio: 16/9;
+            border-radius: 12px;
+            border: 1px solid #a020f0;
+            box-shadow: 0 0 20px rgba(160, 32, 240, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .live-tag {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: red;
+            color: white;
+            padding: 4px 8px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            animation: blink 1.5s infinite;
+            z-index: 10;
+        }
+        @keyframes blink { 50% { opacity: 0.5; } }
+        .video-title { margin-top: 15px; font-size: 1.4rem; color: white; }
+        .yt-description {
+            background: rgba(25, 15, 35, 0.8);
+            border: 1px solid rgba(160, 32, 240, 0.4);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 15px;
+            line-height: 1.6;
+        }
+        .meta-info {
+            display: flex;
+            gap: 15px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: #b0b0b0;
+            margin-bottom: 10px;
+        }
+        .game-badge {
+            background: #a020f0;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+        .match-details-table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+        .match-details-table td { padding: 6px 0; font-size: 0.95rem; }
+        .match-details-table td.label { color: #a020f0; font-weight: bold; width: 150px; }
+        .sidebar { width: 100%; }
+        .sidebar-title {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: #a020f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-timer {
+            font-size: 0.75rem;
+            color: #ff3333;
+            background: rgba(255,0,0,0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .side-card {
+            display: flex;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(160, 32, 240, 0.2);
+            padding: 8px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            transition: 0.3s;
+            position: relative;
+            cursor: pointer;
+        }
+        .side-card:hover { border-color: #a020f0; transform: translateX(3px); }
+        .side-thumb {
+            width: 120px;
+            height: 70px;
+            background: #111;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            color: #ff3333;
+            border: 1px solid rgba(255, 0, 0, 0.3);
+            font-weight: bold;
+            overflow: hidden;
+        }
+        .side-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .side-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .side-video-title { font-size: 0.9rem; font-weight: bold; line-height: 1.3; height: 36px; overflow: hidden; }
+        .side-meta { font-size: 0.75rem; color: #aaa; }
+        .save-btn {
+            background: #00ffcc;
+            color: #000;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            align-self: flex-start;
+            transition: 0.3s;
+        }
+        .save-btn:hover { box-shadow: 0 0 8px #00ffcc; }
+        .saved-badge { background: #222; color: #00ffcc; border: 1px solid #00ffcc; }
+        .no-stream-msg {
+            color: #a020f0;
+            font-weight: bold;
+            text-shadow: 0 0 5px #a020f0;
+            text-align: center;
+            padding: 20px;
+        }
+        #livePlayer {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+        .stream-status {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background: rgba(0,0,0,0.7);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #aaa;
+        }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+
+    <header class="yt-header">
+        <div class="logo-section">
+            <a href="dashboard.html">🏠 DUSKCORE <span>LIVE</span></a>
+        </div>
+        <div class="yt-search">
+            <input type="text" placeholder="Search Live streams, PvP, Leagues, Tournaments...">
+            <button>🔍</button>
+        </div>
+        <div class="nav-actions">
+            <a href="dashboard.html">Dashboard</a>
+        </div>
+    </header>
+
+    <div class="main-container">
+
+        <main class="video-player-container">
+
+            <div class="main-video-box" id="videoBox">
+                <div class="live-tag" id="liveTag" style="display:none">🔴 LIVE</div>
+
+                <div class="no-stream-msg" id="noStream">
+                    📡 Hakuna Stream Sasa Hivi<br>
+                    <span style="font-size:0.85rem; color:#ffffff55; font-weight:normal;">
+                        Streamer atakapoanza GO LIVE utaonekana hapa
+                    </span>
+                </div>
+
+                <video id="livePlayer" autoplay controls muted playsinline></video>
+
+                <div class="stream-status" id="streamStatus" style="display:none">
+                    ⏳ Inapakia stream...
+                </div>
+            </div>
+
+            <h1 class="video-title" id="streamTitle">DUSKCORE Ultimate PvP Arena Showdown - Live Match</h1>
+
+            <div class="yt-description">
+                <div class="meta-info">
+                    <span id="viewerCount">0 Watching Now</span>
+                    <span>• Streamed Live</span>
+                    <span class="game-badge">Game: PUBG MOBILE</span>
+                </div>
+                <hr style="border: 0; border-top: 1px solid rgba(160, 32, 240, 0.3); margin: 10px 0;">
+                <table class="match-details-table">
+                    <tr>
+                        <td class="label">Stream Type:</td>
+                        <td>PvP Live Match</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Game Identity:</td>
+                        <td>PUBG Mobile (Supports: Efootball, Asphalt 9, or Chess)</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Match Framework:</td>
+                        <td>
+                            • Tournament (Name: <b>DUSKCORE Grand Cup</b>)<br>
+                            • Special Tournament (Name: <b>Elite Masters Invitational</b>)<br>
+                            • Quick Match / Battle or Race<br>
+                            • League Match (Season 4)<br>
+                            • Battle or War Live
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="label">Broadcast Notice:</td>
+                        <td>Once this live stream concludes, it moves to the History sidebar. Like a WhatsApp Status, it will automatically expire after 24 hours.</td>
+                    </tr>
+                </table>
+            </div>
+        </main>
+
+        <aside class="sidebar">
+            <div class="sidebar-title">
+                <h3>Recent Streams (Expires in 24h)</h3>
+            </div>
+            <div id="streamHistory">
+                <div class="side-card" id="stream1">
+                    <div class="side-thumb">🔴 Expiring</div>
+                    <div class="side-info">
+                        <div class="side-video-title">Efootball Quick Match PvP - Player1 vs Player2</div>
+                        <div class="side-meta">Time Left: <span class="status-timer">18 hours remaining</span></div>
+                        <button class="save-btn" onclick="saveVideo('stream1', 'Efootball Quick Match PvP')">💾 Save Video</button>
+                    </div>
+                </div>
+                <div class="side-card" id="stream2">
+                    <div class="side-thumb">🔴 Expiring</div>
+                    <div class="side-info">
+                        <div class="side-video-title">Asphalt 9 Special Tournament (Hyper Race)</div>
+                        <div class="side-meta">Time Left: <span class="status-timer">2 hours remaining</span></div>
+                        <button class="save-btn" onclick="saveVideo('stream2', 'Asphalt 9 Special Tournament')">💾 Save Video</button>
+                    </div>
+                </div>
+                <div class="side-card" id="stream3">
+                    <div class="side-thumb">🔴 Expiring</div>
+                    <div class="side-info">
+                        <div class="side-video-title">Chess.com Global League - Season Semi-Finals</div>
+                        <div class="side-meta">Time Left: <span class="status-timer">23 hours remaining</span></div>
+                        <button class="save-btn" onclick="saveVideo('stream3', 'Chess.com Global League')">💾 Save Video</button>
+                    </div>
+                </div>
+                <div class="side-card" id="stream4">
+                    <div class="side-thumb">🔴 Expiring</div>
+                    <div class="side-info">
+                        <div class="side-video-title">PUBG Mobile Clan War / Battle Live</div>
+                        <div class="side-meta">Time Left: <span class="status-timer">11 hours remaining</span></div>
+                        <button class="save-btn" onclick="saveVideo('stream4', 'PUBG Mobile Clan War')">💾 Save Video</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+    </div>
+
+    <script>
+        const SUPABASE_URL = DUSK_CONFIG.url;
+        const SUPABASE_ANON_KEY = DUSK_CONFIG.anonKey;
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentUser = localStorage.getItem("dusk_username") || "Anonymous Player";
+        let hlsInstance = null;
+
+        async function checkLiveStream() {
+            try {
+                const res = await fetch(
+                    `${SUPABASE_URL}/rest/v1/live_streams?is_active=eq.true&order=created_at.desc&limit=1`,
+                    {
+                        headers: {
+                            "apikey": SUPABASE_ANON_KEY,
+                            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+                        }
+                    }
+                );
+
+                const data = await res.json();
+                const player = document.getElementById('livePlayer');
+                const noStream = document.getElementById('noStream');
+                const liveTag = document.getElementById('liveTag');
+                const streamStatus = document.getElementById('streamStatus');
+
+                if (data && data.length > 0) {
+                    const playbackId = data[0].playback_id;
+                    const hlsUrl = `https://stream.mux.com/${playbackId}.m3u8`;
+
+                    noStream.style.display = 'none';
+                    liveTag.style.display = 'block';
+                    player.style.display = 'block';
+                    streamStatus.style.display = 'block';
+                    streamStatus.textContent = '⏳ Inapakia stream...';
+
+                    if (hlsInstance) {
+                        hlsInstance.destroy();
+                        hlsInstance = null;
+                    }
+
+                    if (Hls.isSupported()) {
+                        hlsInstance = new Hls({ lowLatencyMode: true });
+                        hlsInstance.loadSource(hlsUrl);
+                        hlsInstance.attachMedia(player);
+                        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+                            player.play();
+                            streamStatus.textContent = '✅ Stream inaendelea';
+                            setTimeout(() => { streamStatus.style.display = 'none'; }, 3000);
+                        });
+                    } else if (player.canPlayType('application/vnd.apple.mpegurl')) {
+                        player.src = hlsUrl;
+                        player.play();
+                        streamStatus.style.display = 'none';
+                    }
+                } else {
+                    noStream.style.display = 'flex';
+                    liveTag.style.display = 'none';
+                    player.style.display = 'none';
+                    streamStatus.style.display = 'none';
+
+                    if (hlsInstance) {
+                        hlsInstance.destroy();
+                        hlsInstance = null;
+                    }
+                }
+            } catch (err) {
+                console.error('Stream check failed:', err);
+            }
+        }
+
+        async function saveVideo(id, streamTitle) {
+            const card = document.getElementById(id);
+            const btn = card.querySelector('.save-btn');
+            const timer = card.querySelector('.status-timer');
+
+            btn.innerText = "Archiving...";
+            btn.disabled = true;
+
+            try {
+                const { error } = await supabaseClient
+                    .from('community_chat')
+                    .insert([{
+                        category: 'General',
+                        user_name: '🎥 STREAM ARCHIVE',
+                        text: `Mchezaji [ ${currentUser} ] amehifadhi kudumu video ya Live Stream: "${streamTitle}". Video hii sasa haitafutwa na mfumo baada ya masaa 24.`
+                    }]);
+
+                if (error) throw error;
+
+                btn.innerText = "✓ Saved Permanently";
+                btn.classList.add('saved-badge');
+
+                if (timer) {
+                    timer.innerText = "Archived to Profile";
+                    timer.style.color = "#00ffcc";
+                    timer.style.background = "rgba(0,255,204,0.1)";
+                }
+
+                alert(`🎉 Imefanikiwa! Broadcast ya [ ${streamTitle} ] imehifadhiwa.`);
+
+            } catch (err) {
+                alert("Imeshindwa kuhifadhi: " + err.message);
+                btn.innerText = "💾 Save Video";
+                btn.disabled = false;
+            }
+        }
+
+        // Angalia stream kila sekunde 30
+        checkLiveStream();
+        setInterval(checkLiveStream, 30000);
+
+        // Realtime — stream mpya inapoanza, onyesha papo hapo
+        supabaseClient
+            .channel('live_streams')
+            .on('postgres_changes', {
+                event: '*',
+                schema: 'public',
+                table: 'live_streams'
+            }, () => {
+                checkLiveStream();
+            })
+            .subscribe();
+    </script>
+</body>
+</html>

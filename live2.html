@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>DUSKCORE Live Recorder</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+
+    <style>
+        body { background: black; color: white; font-family: Arial; text-align: center; }
+        video { width: 90%; max-width: 800px; border: 2px solid #a020f0; margin-top: 20px; }
+        button { padding: 12px; margin: 10px; background: #a020f0; border: none; color: black; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        #status { color: #ffcc00; font-size: 14px; margin-top: 10px; }
+    </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+
+<body>
+
+<h2>🎥 DUSKCORE LIVE RECORDER</h2>
+
+<button onclick="startRecording()">Start Live Record</button>
+<button onclick="stopRecording()">Stop</button>
+<div id="status"></div>
+
+<br>
+<video id="preview" autoplay muted></video>
+
+<script>
+    // Imebadilishwa jina kutoka 'supabase' kwenda 'sb' ili kuzuia conflict
+    const sb = supabase.createClient(
+        DUSK_CONFIG.url, 
+        DUSK_CONFIG.anonKey
+    );
+
+    let mediaRecorder;
+    let recordedChunks = [];
+    let stream;
+
+    async function startRecording() {
+        try {
+            stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+            document.getElementById("preview").srcObject = stream;
+            document.getElementById("status").innerText = "Recording...";
+
+            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+            mediaRecorder = new MediaRecorder(stream, { mimeType });
+            recordedChunks = [];
+
+            mediaRecorder.ondataavailable = e => {
+                if(e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                document.getElementById("status").innerText = "Uploading to Supabase...";
+                const blob = new Blob(recordedChunks, { type: mimeType });
+                const fileName = `recordings/recording-${Date.now()}.webm`;
+
+                // Tunatumia 'sb' badala ya 'supabase'
+                const { data, error } = await sb.storage
+                    .from('recordings')
+                    .upload(fileName, blob);
+
+                if (error) {
+                    document.getElementById("status").innerText = "Upload Failed: " + error.message;
+                } else {
+                    document.getElementById("status").innerText = "Saved Successfully!";
+                }
+            };
+
+            stream.getVideoTracks()[0].onended = () => stopRecording();
+
+            mediaRecorder.start();
+        } catch (err) {
+            document.getElementById("status").innerText = "Error: " + err.message;
+        }
+    }
+
+    function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+        }
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DUSKCORE — Profile</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="auth.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+    :root {
+      --pu:#a020f0;--pu-dim:rgba(160,32,240,0.18);--pu-glow:rgba(160,32,240,0.55);
+      --cy:#00ffcc;--cy-dim:rgba(0,255,204,0.12);--rd:#ff0055;--rd-dim:rgba(255,0,85,0.18);
+      --gold:#ffd700;--silver:#b8c0cc;--bg:#060508;--bg2:#0c0910;--bg3:#100d18;
+      --line:rgba(160,32,240,0.2);--text:#e8e0f0;--muted:rgba(232,224,240,0.4);
+    }
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+    html{scroll-behavior:smooth;}
+    body{font-family:'Rajdhani',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;padding-bottom:80px;}
+    body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,rgba(0,0,0,0.08) 3px,rgba(0,0,0,0.08) 4px);pointer-events:none;z-index:9000;}
+    .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+    .amb-circle{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.35;}
+    .amb-1{width:500px;height:300px;top:-100px;left:-100px;background:var(--pu);animation:ambFloat 12s ease-in-out infinite alternate;}
+    .amb-2{width:400px;height:250px;bottom:-80px;right:-80px;background:var(--rd);animation:ambFloat 15s ease-in-out infinite alternate-reverse;}
+    .amb-3{width:300px;height:200px;top:40%;left:60%;background:var(--cy);opacity:0.12;animation:ambFloat 10s ease-in-out infinite alternate;}
+    @keyframes ambFloat{from{transform:translate(0,0) scale(1);}to{transform:translate(30px,20px) scale(1.1);}}
+    .hero{position:relative;z-index:1;width:100%;height:160px;background:linear-gradient(180deg,rgba(160,32,240,0.15) 0%,transparent 100%),linear-gradient(135deg,#0d0614 0%,#110820 50%,#090612 100%);overflow:hidden;border-bottom:1px solid var(--line);}
+    .hero-grid{position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpolygon points='28,2 54,16 54,44 28,58 2,44 2,16' fill='none' stroke='rgba(160,32,240,0.12)' stroke-width='1'/%3E%3Cpolygon points='28,58 54,72 54,100 28,114 2,100 2,72' fill='none' stroke='rgba(160,32,240,0.12)' stroke-width='1'/%3E%3C/svg%3E");background-size:56px 100px;}
+    .hero-scanbar{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);animation:scanbar 3s ease-in-out infinite;}
+    @keyframes scanbar{0%{top:0;opacity:1;}90%{opacity:1;}100%{top:160px;opacity:0;}}
+    .hero-wordmark{position:absolute;bottom:14px;right:18px;font-family:'Orbitron',monospace;font-size:0.55rem;font-weight:900;letter-spacing:5px;color:rgba(160,32,240,0.3);text-transform:uppercase;}
+    .hero-corner{position:absolute;width:24px;height:24px;border-color:var(--pu);border-style:solid;opacity:0.5;}
+    .hero-corner.tl{top:10px;left:10px;border-width:2px 0 0 2px;}
+    .hero-corner.tr{top:10px;right:10px;border-width:2px 2px 0 0;}
+    .hero-corner.bl{bottom:10px;left:10px;border-width:0 0 2px 2px;}
+    .hero-corner.br{bottom:10px;right:10px;border-width:0 2px 2px 0;}
+    .wrap{max-width:480px;margin:0 auto;padding:0 16px;position:relative;z-index:2;}
+    .avatar-zone{display:flex;align-items:flex-end;gap:16px;margin-top:-50px;padding-bottom:16px;}
+    .avatar-shell{position:relative;flex-shrink:0;width:96px;height:96px;}
+    .avatar-shell::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--pu) 0deg,var(--cy) 90deg,transparent 150deg,transparent 180deg,var(--rd) 200deg,var(--pu) 280deg,transparent 310deg,transparent 340deg,var(--pu) 360deg);animation:ringSpin 5s linear infinite;z-index:0;}
+    @keyframes ringSpin{to{transform:rotate(360deg);}}
+    .avatar-shell::after{content:'';position:absolute;inset:-1px;border-radius:50%;background:var(--bg);z-index:1;}
+    #dp{position:relative;z-index:2;width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;background:var(--bg3);}
+    .avatar-edit{position:absolute;bottom:2px;right:2px;z-index:3;width:26px;height:26px;border-radius:50%;background:var(--pu);border:2px solid var(--bg);font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;box-shadow:0 0 8px var(--pu-glow);}
+    .avatar-edit:hover{transform:scale(1.15);box-shadow:0 0 14px var(--pu-glow);}
+    .avatar-info{flex:1;min-width:0;padding-bottom:6px;}
+    .username-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:4px;}
+    #username{font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;text-shadow:0 0 12px rgba(160,32,240,0.5);}
+    #email-disp{font-size:0.72rem;color:var(--muted);font-weight:400;letter-spacing:0.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;}
+    .card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:10px;position:relative;overflow:hidden;transition:border-color 0.3s;}
+    .card:hover{border-color:rgba(160,32,240,0.38);}
+    .card::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:2px;background:linear-gradient(180deg,var(--pu),var(--cy));border-radius:0 2px 2px 0;}
+    .card::after{content:'';position:absolute;top:6px;right:6px;width:12px;height:12px;border-top:1px solid rgba(160,32,240,0.3);border-right:1px solid rgba(160,32,240,0.3);}
+    .card-label{font-family:'Orbitron',monospace;font-size:0.55rem;color:var(--pu);text-transform:uppercase;letter-spacing:2.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+    .card-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent);}
+    .admin-card{display:none;background:linear-gradient(135deg,rgba(160,32,240,0.08),rgba(255,0,85,0.06));border:1px solid rgba(160,32,240,0.3);border-radius:12px;padding:14px 16px;margin-bottom:10px;position:relative;overflow:hidden;}
+    .admin-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--pu),var(--rd));}
+    .admin-card-label{font-family:'Orbitron',monospace;font-size:0.55rem;color:var(--pu);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+    .blink-dot{width:6px;height:6px;border-radius:50%;background:var(--cy);animation:blink 1.2s step-start infinite;flex-shrink:0;}
+    @keyframes blink{50%{opacity:0;}}
+    #adminMsgText{font-size:0.88rem;color:#ddd;line-height:1.6;font-weight:400;}
+    #adminMsgTime{font-size:0.6rem;color:var(--muted);margin-top:8px;font-family:'Orbitron',monospace;}
+    .dusk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(160,32,240,0.25);border-radius:8px;padding:10px 14px;}
+    #duskcode{font-family:'Orbitron',monospace;font-size:1.05rem;font-weight:700;color:var(--pu);letter-spacing:3px;text-shadow:0 0 10px var(--pu-glow);}
+    .copy-btn{background:var(--pu-dim)!important;border:1px solid rgba(160,32,240,0.45)!important;color:var(--pu)!important;padding:6px 14px!important;font-size:0.68rem!important;font-weight:700!important;border-radius:6px!important;width:auto!important;margin:0!important;cursor:pointer;white-space:nowrap;letter-spacing:1px;font-family:'Orbitron',monospace!important;transition:background 0.2s,box-shadow 0.2s;}
+    .copy-btn:hover{background:rgba(160,32,240,0.32)!important;box-shadow:0 0 10px var(--pu-glow)!important;}
+    .coins-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+    .coin-item{background:rgba(0,0,0,0.35);border-radius:10px;padding:14px 8px 10px;text-align:center;border:1px solid transparent;transition:transform 0.2s,border-color 0.2s,box-shadow 0.2s;cursor:default;}
+    .coin-item:hover{transform:translateY(-3px);}
+    .coin-red{border-color:rgba(255,50,80,0.3);background:linear-gradient(180deg,rgba(255,0,55,0.08) 0%,rgba(0,0,0,0.3) 100%);}
+    .coin-red:hover{border-color:rgba(255,50,80,0.6);box-shadow:0 4px 16px rgba(255,0,55,0.2);}
+    .coin-blue{border-color:rgba(0,140,255,0.3);background:linear-gradient(180deg,rgba(0,120,255,0.08) 0%,rgba(0,0,0,0.3) 100%);}
+    .coin-blue:hover{border-color:rgba(0,140,255,0.6);box-shadow:0 4px 16px rgba(0,120,255,0.2);}
+    .coin-super{border-color:rgba(255,215,0,0.3);background:linear-gradient(180deg,rgba(255,215,0,0.08) 0%,rgba(0,0,0,0.3) 100%);}
+    .coin-super:hover{border-color:rgba(255,215,0,0.6);box-shadow:0 4px 16px rgba(255,215,0,0.2);}
+    .coin-icon{font-size:1.5rem;display:block;margin-bottom:6px;}
+    .coin-val{display:block;font-family:'Orbitron',monospace;font-size:1.2rem;font-weight:700;color:#fff;line-height:1;margin-bottom:4px;}
+    .coin-name{font-family:'Rajdhani',sans-serif;font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;display:block;font-weight:600;}
+    .trophy-toggle-btn{width:100%!important;background:rgba(255,255,255,0.03)!important;border:1px solid rgba(255,255,255,0.08)!important;color:var(--muted)!important;border-radius:8px!important;padding:11px 14px!important;font-size:0.8rem!important;font-weight:600!important;margin:0!important;cursor:pointer;display:flex!important;align-items:center;justify-content:space-between;transition:border-color 0.2s,color 0.2s;font-family:'Rajdhani',sans-serif!important;letter-spacing:1px;}
+    .trophy-toggle-btn:hover{border-color:rgba(160,32,240,0.4)!important;color:#fff!important;box-shadow:none!important;}
+    .t-arrow{transition:transform 0.25s;font-style:normal;font-size:0.7rem;}
+    .trophy-toggle-btn.open .t-arrow{transform:rotate(180deg);}
+    .trophies-panel{display:none;margin-top:14px;}
+    .trophy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+    .trophy-item{background:var(--bg3);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:12px 8px;text-align:center;transition:border-color 0.2s,transform 0.2s;cursor:default;}
+    .trophy-item:hover{border-color:rgba(160,32,240,0.4);transform:translateY(-2px);}
+    .t-icon{font-size:1.6rem;display:block;margin-bottom:5px;}
+    .t-name{font-size:0.6rem;color:#aaa;display:block;line-height:1.3;font-weight:600;}
+    .t-date{font-size:0.55rem;color:var(--muted);display:block;margin-top:3px;font-family:'Orbitron',monospace;}
+    .t-empty{grid-column:1/-1;text-align:center;padding:28px;font-size:0.78rem;color:var(--muted);letter-spacing:1px;}
+    .t-empty span{display:block;font-size:2rem;margin-bottom:8px;opacity:0.3;}
+    .edit-section{display:none;}
+    .edit-section .card-label{color:var(--cy);}
+    .edit-section .card::before{background:linear-gradient(180deg,var(--cy),var(--pu));}
+    .crop-hint{font-size:0.75rem;color:var(--muted);margin-bottom:10px;letter-spacing:0.5px;}
+    input[type="file"]{width:100%;padding:10px 12px;margin:0 0 8px;border-radius:8px;border:1px solid rgba(160,32,240,0.3);background:rgba(0,0,0,0.45);color:var(--muted);font-size:0.78rem;font-family:'Rajdhani',sans-serif;box-sizing:border-box;cursor:pointer;}
+    input[type="file"]::-webkit-file-upload-button{background:var(--pu-dim);border:1px solid var(--pu);color:var(--pu);border-radius:4px;padding:4px 10px;font-size:0.7rem;cursor:pointer;font-family:'Rajdhani',sans-serif;}
+    #imageToCrop{max-width:100%;display:none;margin:8px 0;border-radius:8px;}
+    button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:none;background:linear-gradient(135deg,var(--pu),#7010c8);color:#fff;font-weight:700;font-size:0.88rem;cursor:pointer;transition:box-shadow 0.2s,transform 0.15s;font-family:'Rajdhani',sans-serif;letter-spacing:1.5px;text-transform:uppercase;}
+    button:hover:not(:disabled){box-shadow:0 0 18px var(--pu-glow),0 4px 12px rgba(0,0,0,0.4);transform:translateY(-1px);}
+    button:active:not(:disabled){transform:translateY(0);}
+    button:disabled{background:#1e1a28;color:#444;cursor:not-allowed;box-shadow:none;}
+    .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--bg3);border:1px solid var(--pu);color:#fff;padding:10px 22px;border-radius:8px;font-size:0.82rem;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;opacity:0;transition:opacity 0.3s,transform 0.3s;z-index:9999;pointer-events:none;white-space:nowrap;box-shadow:0 0 20px rgba(160,32,240,0.3);}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+    .skel{background:linear-gradient(90deg,rgba(255,255,255,0.04) 25%,rgba(255,255,255,0.09) 50%,rgba(255,255,255,0.04) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:4px;}
+    @keyframes shimmer{to{background-position:-200% 0;}}
+    .skel-name{width:140px;height:18px;margin-bottom:6px;}
+    .skel-email{width:100px;height:12px;}
+    .s-div{height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);margin:14px 0;}
+    @media(max-width:360px){#username{font-size:0.9rem;max-width:150px;}.coins-grid{grid-template-columns:repeat(3,1fr);gap:5px;}.coin-val{font-size:1rem;}.trophy-grid{grid-template-columns:repeat(2,1fr);}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;}}
+  </style>
+  <style id="pe-style">
+    /* Photo editor — all new, namespaced .pe-* (existing CSS untouched) */
+    .pe-overlay{position:fixed;top:0;bottom:0;left:0;right:0;z-index:9500;background:var(--bg);display:none;}
+    .pe-overlay.pe-open{display:block;}
+    .pe-inner{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);}
+    .pe-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--bg2);border-bottom:1px solid var(--line);flex:none;}
+    .pe-overlay .pe-x,.pe-overlay .pe-ok{width:auto;margin:0;padding:0;display:grid;place-items:center;border-radius:50%;letter-spacing:0;cursor:pointer;}
+    .pe-overlay .pe-x{width:44px;height:44px;background:transparent;color:var(--text);}
+    .pe-overlay .pe-ok{width:50px;height:50px;background:linear-gradient(135deg,var(--pu),#7010c8);color:#fff;box-shadow:0 0 14px var(--pu-glow);}
+    .pe-overlay .pe-ok:disabled{opacity:.5;background:linear-gradient(135deg,var(--pu),#7010c8);color:#fff;}
+    .pe-overlay button:hover:not(:disabled){transform:none;box-shadow:none;}
+    .pe-overlay .pe-ok:hover:not(:disabled){box-shadow:0 0 22px var(--pu-glow);}
+    .pe-overlay .pe-x:focus-visible,.pe-overlay .pe-ok:focus-visible,.pe-tile:focus-visible{outline:2px solid var(--cy);outline-offset:-2px;}
+    .pe-overlay svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+    .pe-stage{position:relative;width:100%;aspect-ratio:1;background:#000;overflow:hidden;touch-action:none;cursor:grab;flex:none;}
+    .pe-stage img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none;display:none;}
+    .pe-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;}
+    input[type="file"].pe-file{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;padding:0;margin:0;border:0;}
+    .pe-mask{position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none;background:radial-gradient(circle closest-side,transparent calc(100% - 1px),rgba(6,5,8,.78) 100%);}
+    .pe-ring{position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(160,32,240,.55);}
+    .pe-empty{position:absolute;top:0;bottom:0;left:0;right:0;display:grid;place-items:center;text-align:center;padding:0 40px;color:var(--muted);font-size:.9rem;letter-spacing:.5px;pointer-events:none;}
+    .pe-zoom{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--bg2);flex:none;}
+    .pe-zoom span{font-family:'Orbitron',monospace;font-size:.55rem;letter-spacing:2px;color:var(--pu);text-transform:uppercase;}
+    .pe-zoom input{flex:1;accent-color:var(--pu);}
+    .pe-bar{display:flex;align-items:center;padding:14px 16px 10px;font-family:'Orbitron',monospace;font-size:.8rem;font-weight:700;letter-spacing:1.5px;flex:none;}
+    .pe-add{margin-left:auto;color:var(--cy);font-family:'Rajdhani',sans-serif;font-size:.9rem;font-weight:600;letter-spacing:.5px;cursor:pointer;}
+    .pe-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:0 2px 12px;align-content:start;}
+    .pe-tile{aspect-ratio:3/4;background:var(--bg3) center/cover no-repeat;cursor:pointer;position:relative;display:grid;place-items:center;color:var(--muted);font-size:.8rem;}
+    .pe-tile.pe-sel::after{content:'';position:absolute;top:0;bottom:0;left:0;right:0;box-shadow:inset 0 0 0 3px var(--pu);}
+  </style>
+<style id="dusk-auth-hide">html{visibility:hidden !important}</style>
+</head>
+<body>
+  <div class="ambient">
+    <div class="amb-circle amb-1"></div>
+    <div class="amb-circle amb-2"></div>
+    <div class="amb-circle amb-3"></div>
+  </div>
+  <div class="hero">
+    <div class="hero-grid"></div>
+    <div class="hero-scanbar"></div>
+    <div class="hero-corner tl"></div>
+    <div class="hero-corner tr"></div>
+    <div class="hero-corner bl"></div>
+    <div class="hero-corner br"></div>
+    <div class="hero-wordmark">DUSKCORE</div>
+  </div>
+  <div class="wrap">
+    <div class="avatar-zone">
+      <div class="avatar-shell">
+        <img id="dp" src="https://via.placeholder.com/96/0c0910/a020f0?text=?" alt="Avatar">
+        <div class="avatar-edit" title="Badili picha" onclick="openPhotoEditor()">✏️</div>
+      </div>
+      <div class="avatar-info">
+        <div class="username-row">
+          <span id="username-skel" class="skel skel-name"></span>
+          <span id="username" style="display:none;">—</span>
+        </div>
+        <span id="email-skel" class="skel skel-email"></span>
+        <span id="email-disp" style="display:none;"></span>
+      </div>
+    </div>
+    <div class="admin-card" id="adminCard">
+      <div class="admin-card-label"><div class="blink-dot"></div>Ujumbe wa Admin</div>
+      <div id="adminMsgText">—</div>
+      <div id="adminMsgTime"></div>
+    </div>
+    <div class="card">
+      <div class="card-label">🎮 DuskCode</div>
+      <div class="dusk-row">
+        <span id="duskcode">——————</span>
+        <button class="copy-btn" onclick="copyCode()">📋 COPY</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">💰 Sarafu</div>
+      <div class="coins-grid">
+        <div class="coin-item coin-red"><span class="coin-icon">🔴</span><span class="coin-val" id="red-coins">—</span><span class="coin-name">Red</span></div>
+        <div class="coin-item coin-blue"><span class="coin-icon">🔵</span><span class="coin-val" id="blue-coins">—</span><span class="coin-name">Blue</span></div>
+        <div class="coin-item coin-super"><span class="coin-icon">🟣</span><span class="coin-val" id="super-coins">—</span><span class="coin-name">Super</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">⚙️ Language / Lugha</div>
+      <div id="lang-setting"></div>
+    </div>
+    <div class="card">
+      <button class="trophy-toggle-btn" id="trophyBtn" onclick="toggleTrophies()">
+        <span>🏆 &nbsp;Trophies &amp; Medals</span>
+        <i class="t-arrow">▼</i>
+      </button>
+      <div class="trophies-panel" id="trophyPanel">
+        <div class="s-div"></div>
+        <div class="trophy-grid" id="trophyGrid">
+          <div class="t-empty"><span>🏅</span>Bado haujashinda trophies</div>
+        </div>
+      </div>
+    </div>
+    <div class="edit-section" id="editSection">
+      <div class="card">
+        <div class="card-label">📷 Badili Picha</div>
+        <p class="crop-hint">Chagua picha, ikata, kisha uhifadhi</p>
+        <input type="file" id="fileInput" accept="image/*">
+        <img id="imageToCrop" alt="Crop preview">
+        <button id="uploadBtn" style="display:none;" onclick="uploadCroppedAvatar()">💾 &nbsp;Hifadhi Picha</button>
+      </div>
+    </div>
+  </div>
+  <div class="pe-overlay" id="peOverlay" role="dialog" aria-modal="true" aria-label="Badili picha">
+    <div class="pe-inner">
+      <div class="pe-head">
+        <button class="pe-x" id="peCancel" aria-label="Funga"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+        <button class="pe-ok" id="peOk" aria-label="Hifadhi picha" disabled><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></button>
+      </div>
+      <div class="pe-stage" id="peStage">
+        <canvas id="peCanvas"></canvas>
+        <div class="pe-empty" id="peEmpty">Gusa "Ongeza picha" kuchagua picha kutoka kwenye simu</div>
+      </div>
+      <div class="pe-zoom"><span>Zoom</span><input id="peZoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom"></div>
+      <div class="pe-bar"><label class="pe-add" id="peAdd" for="peFile">Ongeza picha</label></div>
+      <div class="pe-grid" id="peGrid"></div>
+    </div>
+  </div>
+  <input type="file" id="peFile" class="pe-file" accept="image/*">
+  <div class="toast" id="toast"></div>
+
+  <script>
+  const client = supabase.createClient(
+    DUSK_CONFIG.url,
+    DUSK_CONFIG.anonKey
+  );
+
+  function showToast(msg, dur=2600) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), dur);
+  }
+
+  function copyCode() {
+    const code = document.getElementById('duskcode').innerText.trim();
+    if (!code || code === '——————') return showToast('⚠️ DuskCode haijapatikana');
+    navigator.clipboard.writeText(code)
+      .then(() => showToast('✅ DuskCode imenakiliwa: ' + code))
+      .catch(() => showToast('❌ Imeshindwa kunakili'));
+  }
+
+  function toggleEditForm() {
+    const s = document.getElementById('editSection');
+    s.style.display = s.style.display === 'block' ? 'none' : 'block';
+    if (s.style.display === 'block') s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  let cropper = null;
+  const imageToCrop = document.getElementById('imageToCrop');
+  const fileInput = document.getElementById('fileInput');
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      imageToCrop.src = ev.target.result;
+      imageToCrop.style.display = 'block';
+      document.getElementById('uploadBtn').style.display = 'block';
+      if (cropper) { cropper.destroy(); cropper = null; }
+      cropper = new Cropper(imageToCrop, {
+    aspectRatio: 1,
+    viewMode: 1,
+    dragMode: 'move',
+    movable: true,
+    zoomable: true,
+    cropBoxMovable: false,
+    cropBoxResizable: true,
+    center: true,
+});
+    };
+    reader.readAsDataURL(file);
+  });
+
+  async function uploadCroppedAvatar() {
+    if (!cropper) return showToast('⚠️ Chagua picha kwanza');
+    const btn = document.getElementById('uploadBtn');
+    btn.textContent = '⏳ Inapakia...';
+    btn.disabled = true;
+
+    // Tumia username kutoka localStorage — njia ile ile ya Efootball.html
+    const currentUser = localStorage.getItem("dusk_username");
+    if (!currentUser) return showToast('❌ Tafadhali ingia kwanza');
+
+    cropper.getCroppedCanvas({ width: 400, height: 400 }).toBlob(async (blob) => {
+      try {
+        const filePath = `${currentUser}/avatar.jpg`;
+        const { error: upErr } = await client.storage
+          .from('avatars')
+          .upload(filePath, blob, { upsert: true, contentType: 'image/jpeg' });
+        if (upErr) throw upErr;
+
+        const { data: urlData } = client.storage.from('avatars').getPublicUrl(filePath);
+        const publicUrl = urlData.publicUrl;
+
+        const { error: dbErr } = await client
+          .from('user_profile')
+          .update({ avatar_url: publicUrl })
+          .eq('username', currentUser);
+        if (dbErr) throw dbErr;
+
+        showToast('✅ Picha imehifadhiwa!');
+        setTimeout(() => location.reload(), 1600);
+      } catch (err) {
+        console.error('Upload error:', err);
+        showToast('❌ Imeshindwa kupakia picha');
+        btn.textContent = '💾 Hifadhi Picha';
+        btn.disabled = false;
+      }
+    }, 'image/jpeg', 0.92);
+  }
+
+  function toggleTrophies() {
+    const panel = document.getElementById('trophyPanel');
+    const btn = document.getElementById('trophyBtn');
+    const open = panel.style.display === 'block';
+    panel.style.display = open ? 'none' : 'block';
+    btn.classList.toggle('open', !open);
+  }
+
+  async function loadAdminMessage(username) {
+    try {
+      const { data } = await client
+        .from('admin_messages')
+        .select('message, created_at')
+        .or(`target_user.eq.${username},target_user.eq.all`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!data) return;
+      document.getElementById('adminCard').style.display = 'block';
+      document.getElementById('adminMsgText').textContent = data.message;
+      document.getElementById('adminMsgTime').textContent = new Date(data.created_at)
+        .toLocaleDateString('sw-TZ', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    } catch(e) { console.warn('Admin msg error:', e); }
+  }
+
+  async function loadTrophies(username) {
+    try {
+      const { data } = await client
+        .from('user_trophies')
+        .select('title, type, awarded_at')
+        .eq('username', username)
+        .order('awarded_at', { ascending: false });
+      if (!data || data.length === 0) return;
+      const iconMap = { gold:'🥇', silver:'🥈', bronze:'🥉', trophy:'🏆', medal:'🎖️', star:'⭐', default:'🏅' };
+      const grid = document.getElementById('trophyGrid');
+      grid.innerHTML = '';
+      data.forEach(t => {
+        const icon = iconMap[t.type] || iconMap.default;
+        const date = new Date(t.awarded_at).toLocaleDateString('sw-TZ', { day:'2-digit', month:'short', year:'2-digit' });
+        const el = document.createElement('div');
+        el.className = 'trophy-item';
+        el.innerHTML = `<span class="t-icon">${icon}</span><span class="t-name">${t.title||'Trophy'}</span><span class="t-date">${date}</span>`;
+        grid.appendChild(el);
+      });
+    } catch(e) { console.warn('Trophies error:', e); }
+  }
+
+  async function loadProfile() {
+    // ✅ Tumia njia ile ile ya Efootball.html — localStorage + username
+    const currentUser = localStorage.getItem("dusk_username");
+
+    if (!currentUser) {
+      window.location.href = 'login.html';
+      return;
+    }
+
+    const { data, error } = await client
+      .from('user_profile')
+      .select('username, avatar_url, duskcode, red_coins, blue_coins, super_coins')
+      .eq('username', currentUser)
+      .single();
+
+    if (error || !data) {
+      console.error('❌ Profile error:', error?.message);
+      document.getElementById('username-skel').style.display = 'none';
+      document.getElementById('email-skel').style.display = 'none';
+      const unEl = document.getElementById('username');
+      unEl.style.display = 'inline';
+      unEl.textContent = 'Hitilafu ya data';
+      showToast('❌ Imeshindwa kupata profile');
+      return;
+    }
+
+    // Hide skeletons
+    document.getElementById('username-skel').style.display = 'none';
+    document.getElementById('email-skel').style.display = 'none';
+
+    // Username
+    const unEl = document.getElementById('username');
+    unEl.style.display = 'inline';
+    unEl.textContent = data.username || 'Player';
+
+    // Email — inatoka Supabase Auth (si table ya user_profile)
+    const { data: { user } } = await client.auth.getUser();
+    const emEl = document.getElementById('email-disp');
+    emEl.style.display = 'inline';
+    emEl.textContent = user?.email || '';
+
+    // DuskCode
+    document.getElementById('duskcode').textContent = data.duskcode || '——————';
+
+    // Avatar
+    if (data.avatar_url) {
+      const dpEl = document.getElementById('dp');
+      dpEl.src = data.avatar_url;
+      dpEl.onerror = () => { dpEl.src = "https://via.placeholder.com/96/0c0910/a020f0?text=?"; };
+    }
+
+    // Coins
+    document.getElementById('red-coins').textContent   = (data.red_coins   ?? 0).toLocaleString();
+    document.getElementById('blue-coins').textContent  = (data.blue_coins  ?? 0).toLocaleString();
+    document.getElementById('super-coins').textContent = (data.super_coins ?? 0).toLocaleString();
+
+    // Admin message & Trophies
+    await loadAdminMessage(currentUser);
+    await loadTrophies(currentUser);
+  }
+
+  /* ===== Photo editor (Instagram-style) — canvas based ===== */
+  (function () {
+    const $ = id => document.getElementById(id);
+    const ov = $('peOverlay'), stage = $('peStage'), cv = $('peCanvas'), ctx = cv.getContext('2d'),
+          zoom = $('peZoom'), grid = $('peGrid'), okBtn = $('peOk'), file = $('peFile'), empty = $('peEmpty');
+    let photo = null, S = 0, base = 1, scale = 1, ox = 0, oy = 0, saving = false;
+
+    function size() {
+      const w = stage.clientWidth || Math.min(window.innerWidth, 480);
+      const dpr = window.devicePixelRatio || 1;
+      stage.style.height = w + 'px';
+      cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr);
+      S = w;
+    }
+    function clamp() {
+      ox = Math.min(0, Math.max(S - photo.naturalWidth * scale, ox));
+      oy = Math.min(0, Math.max(S - photo.naturalHeight * scale, oy));
+    }
+    function draw() {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (!photo) return;
+      clamp();
+      const dpr = cv.width / S;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.drawImage(photo, ox, oy, photo.naturalWidth * scale, photo.naturalHeight * scale);
+      ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2, true);
+      ctx.fillStyle = 'rgba(6,5,8,0.78)'; ctx.fill('evenodd');
+      ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(160,32,240,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    function fit() {
+      size();
+      if (!photo) return draw();
+      base = Math.max(S / photo.naturalWidth, S / photo.naturalHeight);
+      scale = base;
+      ox = (S - photo.naturalWidth * scale) / 2;
+      oy = (S - photo.naturalHeight * scale) / 2;
+      zoom.value = 1; draw();
+    }
+    function zoomTo(z, cx = S / 2, cy = S / 2) {
+      z = Math.min(4, Math.max(1, z));
+      const ns = base * z, k = ns / scale;
+      ox = cx - (cx - ox) * k; oy = cy - (cy - oy) * k;
+      scale = ns; zoom.value = z; draw();
+    }
+    function loadPhoto(src, tile) {
+      const i = new Image();
+      i.onload = () => {
+        photo = i; empty.style.display = 'none'; okBtn.disabled = false;
+        grid.querySelectorAll('.pe-sel').forEach(t => t.classList.remove('pe-sel'));
+        if (tile) tile.classList.add('pe-sel');
+        fit();
+      };
+      i.onerror = () => showToast('❌ Picha haifunguki, jaribu nyingine');
+      i.src = src;
+    }
+
+    /* drag + pinch + wheel */
+    const ptrs = new Map(); let lastD = 0;
+    stage.addEventListener('pointerdown', e => { try { stage.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, [e.clientX, e.clientY]); lastD = 0; });
+    stage.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId) || !photo) return;
+      const p = ptrs.get(e.pointerId);
+      if (ptrs.size === 1) {
+        ox += e.clientX - p[0]; oy += e.clientY - p[1];
+        ptrs.set(e.pointerId, [e.clientX, e.clientY]); draw();
+      } else {
+        ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+        const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (lastD) { const r = stage.getBoundingClientRect(); zoomTo(scale / base * d / lastD, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); }
+        lastD = d;
+      }
+    });
+    ['pointerup', 'pointercancel'].forEach(t => stage.addEventListener(t, e => { ptrs.delete(e.pointerId); lastD = 0; }));
+    stage.addEventListener('wheel', e => {
+      if (!photo) return; e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      zoomTo(scale / base * (e.deltaY < 0 ? 1.08 : 0.93), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    zoom.addEventListener('input', () => { if (photo) zoomTo(+zoom.value); });
+    window.addEventListener('resize', () => {
+      if (!ov.classList.contains('pe-open')) return;
+      const w = stage.clientWidth;
+      if (w && w !== S) fit();
+    });
+
+    /* gallery (photos picked this session) */
+    function addTile(src) {
+      const t = document.createElement('div');
+      t.className = 'pe-tile'; t.setAttribute('role', 'button'); t.tabIndex = 0;
+      t.style.backgroundImage = `url("${src}")`; t.setAttribute('aria-label', 'Picha');
+      const pick = () => loadPhoto(src, t);
+      t.onclick = pick; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+      grid.insertBefore(t, grid.firstChild);
+      return t;
+    }
+    /* picking: native <label for> + FileReader (works in Android WebView) */
+    function prep(dataUrl, done) {
+      const i = new Image();
+      i.onload = () => {
+        const max = 1600, r = Math.min(1, max / Math.max(i.naturalWidth, i.naturalHeight));
+        if (r === 1) return done(dataUrl);
+        const c = document.createElement('canvas');
+        c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r);
+        c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+        done(c.toDataURL('image/jpeg', 0.92));
+      };
+      i.onerror = () => showToast('❌ Picha haifunguki, jaribu nyingine');
+      i.src = dataUrl;
+    }
+    function onPicked(e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      showToast('⏳ Inasoma picha...');
+      const rd = new FileReader();
+      rd.onload = ev => prep(ev.target.result, url => { const t = addTile(url); loadPhoto(url, t); });
+      rd.onerror = () => showToast('❌ Imeshindwa kusoma picha');
+      rd.readAsDataURL(f);
+      e.target.value = '';
+    }
+    file.addEventListener('change', onPicked);
+
+    /* open / close */
+    window.openPhotoEditor = function () {
+      ov.classList.add('pe-open'); document.body.style.overflow = 'hidden';
+      fit();
+      if (!photo) file.click();
+    };
+    function closeEditor() {
+      if (saving) return;
+      ov.classList.remove('pe-open'); document.body.style.overflow = '';
+    }
+    $('peCancel').onclick = closeEditor;
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('pe-open')) closeEditor(); });
+
+    /* save — same Supabase flow as before */
+    okBtn.onclick = function () {
+      if (!photo || saving) return;
+      const currentUser = localStorage.getItem('dusk_username');
+      if (!currentUser) return showToast('❌ Tafadhali ingia kwanza');
+      saving = true; okBtn.disabled = true; showToast('⏳ Inapakia...', 8000);
+
+      const N = 400, k = N / S, c = document.createElement('canvas');
+      c.width = c.height = N;
+      c.getContext('2d').drawImage(photo, ox * k, oy * k, photo.naturalWidth * scale * k, photo.naturalHeight * scale * k);
+      c.toBlob(async blob => {
+        try {
+          const filePath = `${currentUser}/avatar.jpg`;
+          const { error: upErr } = await client.storage.from('avatars').upload(filePath, blob, { upsert: true, contentType: 'image/jpeg' });
+          if (upErr) throw upErr;
+          const { data: urlData } = client.storage.from('avatars').getPublicUrl(filePath);
+          const { error: dbErr } = await client.from('user_profile').update({ avatar_url: urlData.publicUrl }).eq('username', currentUser);
+          if (dbErr) throw dbErr;
+          showToast('✅ Picha imehifadhiwa!');
+          setTimeout(() => location.reload(), 1600);
+        } catch (err) {
+          console.error('Upload error:', err);
+          showToast('❌ Imeshindwa kupakia picha');
+          saving = false; okBtn.disabled = false;
+        }
+      }, 'image/jpeg', 0.92);
+    };
+  })();
+
+  window.addEventListener('DOMContentLoaded', loadProfile);
+  </script>
+</body>
+</html>
